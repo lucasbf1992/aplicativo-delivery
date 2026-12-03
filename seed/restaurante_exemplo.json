@@ -1,0 +1,998 @@
+{
+  "lastUpdate": "2026-12-03T12:00:00.000Z",
+  "TTL": 3600,
+  "id": "11222333000181-1e656de1-e23f-5e6f-bc5c-b6e99ce9d5e4",
+  "status": "AVAILABLE",
+  "basicInfo": {
+    "name": "Cantina Bella Massa",
+    "document": "11222333000181",
+    "corporateName": "Bella Massa Alimentos Ltda (fictícia)",
+    "description": "Pizzas de fermentação natural e massas artesanais.",
+    "averageTicket": 75.0,
+    "averagePreparationTime": 30,
+    "minOrderValue": {
+      "value": 30.0,
+      "currency": "BRL"
+    },
+    "merchantType": "RESTAURANT",
+    "merchantCategories": [
+      "PIZZA",
+      "ITALIAN",
+      "PASTA"
+    ],
+    "address": {
+      "country": "BR",
+      "state": "SP",
+      "city": "São Paulo",
+      "district": "Bela Vista",
+      "street": "Rua Exemplo",
+      "number": "100",
+      "postalCode": "01310100",
+      "complement": "Loja 1",
+      "reference": "Endereço fictício para testes",
+      "latitude": -23.561414,
+      "longitude": -46.655881
+    },
+    "contactEmails": [
+      "contato@bellamassa.example"
+    ],
+    "contactPhones": {
+      "commercialNumber": "+551130000000",
+      "whatsappNumber": "+5511900000000"
+    },
+    "logoImage": {
+      "URL": "https://picsum.photos/seed/bellamassa-logo/256/256"
+    },
+    "bannerImage": {
+      "URL": "https://picsum.photos/seed/bellamassa-banner/1200/400"
+    },
+    "createdAt": "2026-01-10T09:00:00.000Z",
+    "acceptedCards": [
+      "VISA",
+      "MASTERCARD",
+      "ELO",
+      "AMEX",
+      "VR_BENEFICIOS",
+      "TICKET"
+    ]
+  },
+  "services": [
+    {
+      "id": "91f26db3-cbd2-52b6-8c24-5405349085db",
+      "status": "AVAILABLE",
+      "serviceType": "DELIVERY",
+      "serviceTiming": {
+        "timing": [
+          "INSTANT",
+          "SCHEDULED"
+        ],
+        "schedule": {
+          "scheduleTimeWindow": "30_MINUTES",
+          "scheduleStartWindow": "60_MINUTES",
+          "scheduleEndWindow": "120_MINUTES"
+        }
+      },
+      "menuId": "896c7741-e1cb-5a24-b4a9-2085c9c99dba",
+      "serviceArea": {
+        "id": "99b42ee2-87f8-50db-bca6-edab61925262",
+        "geoRadius": {
+          "geoMidpointLatitude": -23.561414,
+          "geoMidpointLongitude": -46.655881,
+          "radius": [
+            {
+              "size": 3000,
+              "price": {
+                "value": 5.0,
+                "currency": "BRL"
+              },
+              "estimateDeliveryTime": 35
+            },
+            {
+              "size": 6000,
+              "price": {
+                "value": 9.0,
+                "currency": "BRL"
+              },
+              "estimateDeliveryTime": 50
+            }
+          ]
+        }
+      },
+      "serviceHours": {
+        "id": "c3c70f86-2a4e-5f90-a368-3c8028820bce",
+        "weekHours": [
+          {
+            "dayOfWeek": [
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "timePeriods": {
+              "startTime": "18:00:00",
+              "endTime": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": [
+              "SATURDAY",
+              "SUNDAY"
+            ],
+            "timePeriods": {
+              "startTime": "11:30:00",
+              "endTime": "23:30:00"
+            }
+          }
+        ],
+        "holidayHours": [
+          {
+            "date": "2026-12-25",
+            "timePeriods": {
+              "startTime": "11:30:00",
+              "endTime": "16:00:00"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "b45acdc2-3848-5b29-8f92-c5fd17413cf9",
+      "status": "AVAILABLE",
+      "serviceType": "TAKEOUT",
+      "serviceTiming": {
+        "timing": [
+          "INSTANT"
+        ]
+      },
+      "menuId": "896c7741-e1cb-5a24-b4a9-2085c9c99dba",
+      "serviceHours": {
+        "id": "1d2ddbc0-6958-5d16-8c3d-84ce98f9871d",
+        "weekHours": [
+          {
+            "dayOfWeek": [
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "timePeriods": {
+              "startTime": "18:00:00",
+              "endTime": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": [
+              "SATURDAY",
+              "SUNDAY"
+            ],
+            "timePeriods": {
+              "startTime": "11:30:00",
+              "endTime": "23:30:00"
+            }
+          }
+        ],
+        "holidayHours": [
+          {
+            "date": "2026-12-25",
+            "timePeriods": {
+              "startTime": "11:30:00",
+              "endTime": "16:00:00"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "menus": [
+    {
+      "id": "896c7741-e1cb-5a24-b4a9-2085c9c99dba",
+      "name": "Cardápio principal",
+      "description": "Cardápio completo da casa",
+      "externalCode": "MENU-01",
+      "categoryId": [
+        "5758af86-968b-5c63-ac06-ab6440405bc3",
+        "126a2d54-cce3-5a95-8c65-0b95da8a3d71",
+        "8cbf306e-db3c-5736-a9ea-64b63fa9efb9",
+        "77c740e3-7f52-5062-9006-3673c2a30639"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "5758af86-968b-5c63-ac06-ab6440405bc3",
+      "index": 0,
+      "name": "Pizzas",
+      "externalCode": "CAT-01",
+      "status": "AVAILABLE",
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "itemOfferId": [
+        "82a89b92-a7a9-5b07-9091-0cc1977e70b9",
+        "f7415a9e-3d13-56da-b3b7-52492c69cae8",
+        "f91f4e6d-84c8-5760-9167-8ff2fb1a5488",
+        "6f347c02-4bb9-5b7e-ab10-2a1592d49133"
+      ]
+    },
+    {
+      "id": "126a2d54-cce3-5a95-8c65-0b95da8a3d71",
+      "index": 1,
+      "name": "Massas",
+      "externalCode": "CAT-02",
+      "status": "AVAILABLE",
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "itemOfferId": [
+        "848ff074-92ec-5bd0-9221-74f3df06d78b",
+        "438ae194-1116-5aad-9acf-b8d6ac2bc5cd",
+        "8b039642-b77b-5e06-93c6-475907e39f02"
+      ]
+    },
+    {
+      "id": "8cbf306e-db3c-5736-a9ea-64b63fa9efb9",
+      "index": 2,
+      "name": "Bebidas",
+      "externalCode": "CAT-03",
+      "status": "AVAILABLE",
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "itemOfferId": [
+        "59db29f0-acd7-5b27-92da-039ad05548aa",
+        "9b220a78-f6b9-5542-9e9b-03975df35dfa",
+        "5a676377-a76f-5512-ba90-53267a76b8b2"
+      ]
+    },
+    {
+      "id": "77c740e3-7f52-5062-9006-3673c2a30639",
+      "index": 3,
+      "name": "Sobremesas",
+      "externalCode": "CAT-04",
+      "status": "AVAILABLE",
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "itemOfferId": [
+        "dc38edec-f840-5c74-a1ca-d7268b7c35d1",
+        "746bef62-8812-5390-99bc-d4f1d0676baa"
+      ]
+    }
+  ],
+  "itemOffers": [
+    {
+      "id": "82a89b92-a7a9-5b07-9091-0cc1977e70b9",
+      "itemId": "23596140-c67b-5cbd-a9b6-6133c362705e",
+      "index": 0,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 54.9,
+        "originalValue": 54.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "7c61e6e1-565f-56f0-b693-d6ff8412c380"
+      ]
+    },
+    {
+      "id": "f7415a9e-3d13-56da-b3b7-52492c69cae8",
+      "itemId": "34fb324c-9d77-56e9-8bd7-8b9a12cece8b",
+      "index": 1,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 56.9,
+        "originalValue": 56.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "7c61e6e1-565f-56f0-b693-d6ff8412c380"
+      ]
+    },
+    {
+      "id": "f91f4e6d-84c8-5760-9167-8ff2fb1a5488",
+      "itemId": "c7bf749b-869f-52c4-a4a5-acedb781342c",
+      "index": 2,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 62.9,
+        "originalValue": 69.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "7c61e6e1-565f-56f0-b693-d6ff8412c380"
+      ]
+    },
+    {
+      "id": "6f347c02-4bb9-5b7e-ab10-2a1592d49133",
+      "itemId": "4d64bb5b-d86e-5261-9efd-942bcd70ac48",
+      "index": 3,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 59.9,
+        "originalValue": 59.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "7c61e6e1-565f-56f0-b693-d6ff8412c380"
+      ]
+    },
+    {
+      "id": "848ff074-92ec-5bd0-9221-74f3df06d78b",
+      "itemId": "362ff1a5-fdb7-5338-9044-0596cd7c02af",
+      "index": 4,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 42.9,
+        "originalValue": 42.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "0344eb2c-5615-5d86-8d0c-5885f9a9d94a"
+      ]
+    },
+    {
+      "id": "438ae194-1116-5aad-9acf-b8d6ac2bc5cd",
+      "itemId": "2f8c0386-990c-5c05-80e7-fb04aa0fe781",
+      "index": 5,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 46.9,
+        "originalValue": 46.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "0344eb2c-5615-5d86-8d0c-5885f9a9d94a"
+      ]
+    },
+    {
+      "id": "8b039642-b77b-5e06-93c6-475907e39f02",
+      "itemId": "20e24be5-ee5a-5779-a832-244b15ce9dc8",
+      "index": 6,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 39.9,
+        "originalValue": 39.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "0344eb2c-5615-5d86-8d0c-5885f9a9d94a"
+      ]
+    },
+    {
+      "id": "59db29f0-acd7-5b27-92da-039ad05548aa",
+      "itemId": "11f4b23b-48fa-559d-b501-afe77877e51c",
+      "index": 7,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 7.0,
+        "originalValue": 7.0,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "649ee629-96b6-503b-9b88-4a1887e7370d"
+      ]
+    },
+    {
+      "id": "9b220a78-f6b9-5542-9e9b-03975df35dfa",
+      "itemId": "adac5732-7383-5bb6-a111-07c6b542bdb3",
+      "index": 8,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 12.0,
+        "originalValue": 12.0,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ],
+      "optionGroupsId": [
+        "a8b526ad-7f8a-54ec-9d99-4c8d1047ec50"
+      ]
+    },
+    {
+      "id": "5a676377-a76f-5512-ba90-53267a76b8b2",
+      "itemId": "ae47b3ae-451e-5653-8c1c-8c153ce6e8cf",
+      "index": 9,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 5.0,
+        "originalValue": 5.0,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ]
+    },
+    {
+      "id": "dc38edec-f840-5c74-a1ca-d7268b7c35d1",
+      "itemId": "d2a50214-cf54-5a59-a65b-54ca68d0290e",
+      "index": 10,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 22.0,
+        "originalValue": 22.0,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ]
+    },
+    {
+      "id": "746bef62-8812-5390-99bc-d4f1d0676baa",
+      "itemId": "56123693-e758-5567-803d-9ce8c336657f",
+      "index": 11,
+      "status": "AVAILABLE",
+      "price": {
+        "value": 44.9,
+        "originalValue": 44.9,
+        "currency": "BRL"
+      },
+      "availabilityId": [
+        "f56d95e8-3b52-50ea-a128-d255aef73cde"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "96b9c990-0034-5abe-8936-1de4626d58c5",
+      "name": "Borda de catupiry",
+      "description": "Borda de catupiry",
+      "externalCode": "OP-BORDA-CAT",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "a1f413ad-5173-5963-a57a-ab6c3be6494c",
+      "name": "Borda de cheddar",
+      "description": "Borda de cheddar",
+      "externalCode": "OP-BORDA-CHE",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "c685dc4b-fe6d-54fb-a104-799df5ef102f",
+      "name": "Borda de chocolate",
+      "description": "Borda de chocolate",
+      "externalCode": "OP-BORDA-CHO",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "f4d88279-e71e-57e5-816e-9811c9439f0f",
+      "name": "Parmesão extra",
+      "description": "Parmesão extra",
+      "externalCode": "OP-ADD-PARM",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "9a3df611-cfa1-56a7-ac0a-0aa41a0ebcaf",
+      "name": "Bacon",
+      "description": "Bacon",
+      "externalCode": "OP-ADD-BACON",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "7b52638b-6fc1-5059-ae44-625253d9371c",
+      "name": "Pão de alho",
+      "description": "Pão de alho",
+      "externalCode": "OP-ADD-PAO",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "aecb6ada-ae8f-54e0-933f-3c9fed2eae54",
+      "name": "Cola",
+      "description": "Cola",
+      "externalCode": "OP-REF-COLA",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "829fd2a0-849c-5d01-b8f5-2790d3792fcb",
+      "name": "Guaraná",
+      "description": "Guaraná",
+      "externalCode": "OP-REF-GUAR",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "3e16d755-4117-514e-ab17-4aecbe9d7079",
+      "name": "Limão",
+      "description": "Limão",
+      "externalCode": "OP-REF-LIM",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "e3267c2c-a22e-5ee7-ba8e-1ed7db04ab98",
+      "name": "Laranja",
+      "description": "Laranja",
+      "externalCode": "OP-SUC-LAR",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "32120fc9-5940-56bf-a907-2772fbf060f2",
+      "name": "Limão",
+      "description": "Limão",
+      "externalCode": "OP-SUC-LIM",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "6b734c29-6ded-59de-ab22-f4d5c12cc405",
+      "name": "Maracujá",
+      "description": "Maracujá",
+      "externalCode": "OP-SUC-MAR",
+      "status": "AVAILABLE",
+      "unit": "UN"
+    },
+    {
+      "id": "23596140-c67b-5cbd-a9b6-6133c362705e",
+      "name": "Pizza Margherita",
+      "description": "Molho de tomate, mussarela, manjericão e azeite.",
+      "externalCode": "PZ01",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/PZ01/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN",
+      "nutritionalInfo": {
+        "description": "Fatia de 120 g",
+        "calories": "290 Cal",
+        "allergen": [
+          "GLUTEN",
+          "MILK"
+        ],
+        "suitableDiet": [
+          "VEGETARIAN"
+        ],
+        "isAlcoholic": false
+      }
+    },
+    {
+      "id": "34fb324c-9d77-56e9-8bd7-8b9a12cece8b",
+      "name": "Pizza Calabresa",
+      "description": "Molho de tomate, mussarela, calabresa e cebola roxa.",
+      "externalCode": "PZ02",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/PZ02/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "c7bf749b-869f-52c4-a4a5-acedb781342c",
+      "name": "Pizza Quatro Queijos",
+      "description": "Mussarela, gorgonzola, parmesão e provolone.",
+      "externalCode": "PZ03",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/PZ03/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "4d64bb5b-d86e-5261-9efd-942bcd70ac48",
+      "name": "Pizza Portuguesa",
+      "description": "Presunto, ovos, cebola, ervilha, azeitona e mussarela.",
+      "externalCode": "PZ04",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/PZ04/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "362ff1a5-fdb7-5338-9044-0596cd7c02af",
+      "name": "Espaguete à Bolonhesa",
+      "description": "Espaguete com molho de carne cozido lentamente.",
+      "externalCode": "MS01",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/MS01/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "2f8c0386-990c-5c05-80e7-fb04aa0fe781",
+      "name": "Lasanha de Berinjela",
+      "description": "Camadas de berinjela, molho de tomate e queijos.",
+      "externalCode": "MS02",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/MS02/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN",
+      "nutritionalInfo": {
+        "description": "Porção de 400 g",
+        "calories": "520 Cal",
+        "allergen": [
+          "MILK",
+          "EGGS"
+        ],
+        "suitableDiet": [
+          "VEGETARIAN"
+        ],
+        "isAlcoholic": false
+      }
+    },
+    {
+      "id": "20e24be5-ee5a-5779-a832-244b15ce9dc8",
+      "name": "Nhoque ao Sugo",
+      "description": "Nhoque de batata com molho de tomate fresco.",
+      "externalCode": "MS03",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/MS03/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "11f4b23b-48fa-559d-b501-afe77877e51c",
+      "name": "Refrigerante Lata 350ml",
+      "description": "Escolha o sabor.",
+      "externalCode": "BB01",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/BB01/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "adac5732-7383-5bb6-a111-07c6b542bdb3",
+      "name": "Suco Natural 500ml",
+      "description": "Laranja, limão ou maracujá.",
+      "externalCode": "BB02",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/BB02/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "ae47b3ae-451e-5653-8c1c-8c153ce6e8cf",
+      "name": "Água Mineral 500ml",
+      "description": "Com ou sem gás.",
+      "externalCode": "BB03",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/BB03/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN",
+      "nutritionalInfo": {
+        "description": "Garrafa de 500 ml",
+        "calories": "0 Cal",
+        "allergen": [
+          "NO_DECLARED_ALLERGENS"
+        ],
+        "suitableDiet": [
+          "VEGAN",
+          "GLUTEN_FREE"
+        ],
+        "isAlcoholic": false
+      }
+    },
+    {
+      "id": "d2a50214-cf54-5a59-a65b-54ca68d0290e",
+      "name": "Tiramisù",
+      "description": "Clássico italiano com café e mascarpone.",
+      "externalCode": "SB01",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/SB01/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    },
+    {
+      "id": "56123693-e758-5567-803d-9ce8c336657f",
+      "name": "Pizza Doce de Chocolate",
+      "description": "Chocolate ao leite e morangos.",
+      "externalCode": "SB02",
+      "status": "AVAILABLE",
+      "images": [
+        {
+          "URL": "https://picsum.photos/seed/SB02/640/480",
+          "type": "MAIN"
+        }
+      ],
+      "serving": 1,
+      "unit": "UN"
+    }
+  ],
+  "optionGroups": [
+    {
+      "id": "7c61e6e1-565f-56f0-b693-d6ff8412c380",
+      "index": 0,
+      "name": "Borda recheada",
+      "externalCode": "GRP-BORDA",
+      "status": "AVAILABLE",
+      "minPermitted": 0,
+      "maxPermitted": 1,
+      "priceMethod": "SUM",
+      "options": [
+        {
+          "id": "9d602e39-943c-5e50-89de-5c85ec3e3022",
+          "itemId": "96b9c990-0034-5abe-8936-1de4626d58c5",
+          "index": 0,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 9.0,
+            "originalValue": 9.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "e8248c37-2656-5bf8-966a-1217843adb1f",
+          "itemId": "a1f413ad-5173-5963-a57a-ab6c3be6494c",
+          "index": 1,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 9.0,
+            "originalValue": 9.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "474d75e1-68c8-519c-b36c-820b945fd2cd",
+          "itemId": "c685dc4b-fe6d-54fb-a104-799df5ef102f",
+          "index": 2,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 11.0,
+            "originalValue": 11.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        }
+      ]
+    },
+    {
+      "id": "0344eb2c-5615-5d86-8d0c-5885f9a9d94a",
+      "index": 1,
+      "name": "Adicionais",
+      "externalCode": "GRP-ADICIONAIS",
+      "status": "AVAILABLE",
+      "minPermitted": 0,
+      "maxPermitted": 3,
+      "priceMethod": "SUM",
+      "options": [
+        {
+          "id": "1006aa37-a6b0-5637-af09-67b3e4ac27d6",
+          "itemId": "f4d88279-e71e-57e5-816e-9811c9439f0f",
+          "index": 0,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 4.0,
+            "originalValue": 4.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "4a093e8c-f97c-5c35-82a8-468762f806fb",
+          "itemId": "9a3df611-cfa1-56a7-ac0a-0aa41a0ebcaf",
+          "index": 1,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 6.0,
+            "originalValue": 6.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "14e39f5b-03a7-5544-a235-40314ed1e41e",
+          "itemId": "7b52638b-6fc1-5059-ae44-625253d9371c",
+          "index": 2,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 8.0,
+            "originalValue": 8.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        }
+      ]
+    },
+    {
+      "id": "649ee629-96b6-503b-9b88-4a1887e7370d",
+      "index": 2,
+      "name": "Sabor do refrigerante",
+      "externalCode": "GRP-SABOR_REFRI",
+      "status": "AVAILABLE",
+      "minPermitted": 1,
+      "maxPermitted": 1,
+      "priceMethod": "SUM",
+      "options": [
+        {
+          "id": "39e0198f-84fc-5082-915f-47354807ab02",
+          "itemId": "aecb6ada-ae8f-54e0-933f-3c9fed2eae54",
+          "index": 0,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "2fc7fcb3-b2fd-5b24-b563-02e6a9e47785",
+          "itemId": "829fd2a0-849c-5d01-b8f5-2790d3792fcb",
+          "index": 1,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "9e744495-8b43-5c0d-ac60-69865cdf3aa2",
+          "itemId": "3e16d755-4117-514e-ab17-4aecbe9d7079",
+          "index": 2,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        }
+      ]
+    },
+    {
+      "id": "a8b526ad-7f8a-54ec-9d99-4c8d1047ec50",
+      "index": 3,
+      "name": "Sabor do suco",
+      "externalCode": "GRP-SABOR_SUCO",
+      "status": "AVAILABLE",
+      "minPermitted": 1,
+      "maxPermitted": 1,
+      "priceMethod": "SUM",
+      "options": [
+        {
+          "id": "a380f554-9c88-50df-a2a1-9d9c7272c887",
+          "itemId": "e3267c2c-a22e-5ee7-ba8e-1ed7db04ab98",
+          "index": 0,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "855fa14e-f009-52ab-9958-ea07e5f9d052",
+          "itemId": "32120fc9-5940-56bf-a907-2772fbf060f2",
+          "index": 1,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        },
+        {
+          "id": "1785ab6f-861e-564e-ada8-bcc4cceb10a9",
+          "itemId": "6b734c29-6ded-59de-ab22-f4d5c12cc405",
+          "index": 2,
+          "status": "AVAILABLE",
+          "price": {
+            "value": 0.0,
+            "originalValue": 0.0,
+            "currency": "BRL"
+          },
+          "maxPermitted": 1
+        }
+      ]
+    }
+  ],
+  "availabilities": [
+    {
+      "id": "f56d95e8-3b52-50ea-a128-d255aef73cde",
+      "startDate": "2026-01-01",
+      "endDate": "2027-12-31",
+      "hours": [
+        {
+          "dayOfWeek": [
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY"
+          ],
+          "timePeriods": {
+            "startTime": "18:00:00",
+            "endTime": "23:00:00"
+          }
+        },
+        {
+          "dayOfWeek": [
+            "SATURDAY",
+            "SUNDAY"
+          ],
+          "timePeriods": {
+            "startTime": "11:30:00",
+            "endTime": "23:30:00"
+          }
+        }
+      ]
+    }
+  ]
+}
