@@ -24,16 +24,16 @@ As dependências estão entre colchetes.
 - [x] **T1.6** Testes validando os exemplos da própria spec e o seed [T1.3–T1.5]
 
 ## Fase 2: Catálogo e `GET /v1/merchant`
-- [ ] **T2.1** Models: `merchants`, `services`, `service_hours` + migração
-- [ ] **T2.2** Models: `menus`, `categories`, `items`, `item_offers`, `option_groups`, `options`, `availabilities` + migração
-- [ ] **T2.3** CRUD `/erp/merchants` (incluindo geração de `api_key`) [T2.1]
-- [ ] **T2.4** CRUD `/erp/merchants/{id}/services` e horários [T2.1]
-- [ ] **T2.5** CRUD de cardápio: menus, categorias, itens, ofertas, opções, disponibilidades [T2.2]
-- [ ] **T2.6** Serviço que monta o `MerchantDescription` a partir do banco; `lastUpdate` muda a cada alteração [T1.3, T2.3–T2.5]
-- [ ] **T2.7** `GET /v1/merchant` com auth por `X-API-KEY` ou Bearer [T2.6]
-- [ ] **T2.8** Testes: JSON gerado valida no schema da spec [T2.7]
-- [ ] **T2.9** Importação de merchant no formato Open Delivery: serviço idempotente (upsert por ID), CLI `scripts/importar_merchant.py <arquivo.json>` e rota `POST /erp/merchants/import` [T1.3, T2.1, T2.2]
-- [ ] **T2.10** Teste de ida e volta: importar o seed e conferir que `GET /v1/merchant` devolve o mesmo conteúdo [T2.7, T2.9]
+- [x] **T2.1** Models: `merchants`, `services`, `service_hours` + migração
+- [x] **T2.2** Models: `menus`, `categories`, `items`, `item_offers`, `option_groups`, `options`, `availabilities` + migração
+- [x] **T2.3** CRUD `/erp/merchants` (incluindo geração de `api_key`) [T2.1]
+- [x] **T2.4** CRUD `/erp/merchants/{id}/services` e horários [T2.1]
+- [x] **T2.5** CRUD de cardápio: menus, categorias, itens, ofertas, opções, disponibilidades [T2.2]
+- [x] **T2.6** Serviço que monta o `MerchantDescription` a partir do banco; `lastUpdate` muda a cada alteração [T1.3, T2.3–T2.5]
+- [x] **T2.7** `GET /v1/merchant` com auth por `X-API-KEY` ou Bearer [T2.6]
+- [x] **T2.8** Testes: JSON gerado valida no schema da spec [T2.7]
+- [x] **T2.9** Importação de merchant no formato Open Delivery: serviço idempotente (upsert por ID), CLI `scripts/importar_merchant.py <arquivo.json>` e rota `POST /erp/merchants/import` [T1.3, T2.1, T2.2]
+- [x] **T2.10** Teste de ida e volta: importar o seed e conferir que `GET /v1/merchant` devolve o mesmo conteúdo [T2.7, T2.9]
 
 ## Fase 3: Cliente da OA e integração de merchant
 - [ ] **T3.1** Models: `integrations`, `merchant_integrations`, `oa_tokens` + CRUD `/erp/integrations`

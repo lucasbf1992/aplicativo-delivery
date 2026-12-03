@@ -50,7 +50,41 @@ o mesmo que `GET /v1/merchant` devolve. Para regenerar:
 uv run python scripts/gerar_seed.py
 ```
 
-A importação no banco entra na tarefa T2.9.
+## Importar o seed (merchant no banco)
+
+Com o banco migrado (`uv run alembic upgrade head`), importe o seed:
+
+```bash
+uv run python scripts/importar_merchant.py seed/restaurante_exemplo.json
+```
+
+A primeira execução cria o merchant e imprime uma **API key**; ela não é mostrada de novo (o banco
+guarda só o hash). A importação é idempotente: rodar de novo atualiza o mesmo merchant pelo ID,
+sem duplicar nada. Objetos que saíram do arquivo são removidos, e o `lastUpdate` é o do arquivo.
+A mesma importação está na rota `POST /erp/merchants/import` (corpo: o JSON `Merchant`).
+
+Com o ERP no ar, o cardápio sai assim (use a API key):
+
+```bash
+curl -H "X-API-KEY: <chave>" http://localhost:8000/v1/merchant
+# ou: curl -H "Authorization: Bearer <chave>" http://localhost:8000/v1/merchant
+```
+
+A chave identifica o merchant: `GET /v1/merchant` não recebe ID na URL. Para trocar a chave,
+`POST /erp/merchants/{id}/api-key`; a anterior deixa de funcionar na hora.
+
+## CRUD do ERP (`/erp`)
+
+- `/erp/merchants`: cadastrar (gera a API key), listar, ler, `PUT` e apagar.
+- `/erp/merchants/{id}/services`, `/menus`, `/categories`, `/items`, `/item-offers`,
+  `/option-groups` (as opções vão dentro do grupo), `/availabilities`: listar, criar, ler,
+  `PUT` e apagar. Os horários de um serviço vêm no campo `serviceHours` do próprio serviço.
+
+Toda alteração valida o merchant inteiro (schema `Merchant` da spec e referências entre objetos,
+por exemplo, oferta com item inexistente é recusada com 422) e atualiza `lastUpdate`.
+
+**Pendente:** as rotas `/erp` não têm autenticação. A Fase 2 não definiu quem pode usá-las; até
+definir, não exponha o ERP fora da máquina de desenvolvimento.
 
 ## Migrações
 

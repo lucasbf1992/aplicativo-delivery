@@ -21,15 +21,20 @@ def mock_settings(tmp_path) -> MockSettings:
 
 
 @pytest.fixture
-async def erp_client(erp_settings) -> AsyncIterator[httpx.AsyncClient]:
+async def erp_app(erp_settings) -> AsyncIterator:
     app = create_app(erp_settings)
     async with LifespanManager(app):
         from app.models import Base
 
         await app.state.db.create_all(Base)
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://erp") as client:
-            yield client
+        yield app
+
+
+@pytest.fixture
+async def erp_client(erp_app) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=erp_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://erp") as client:
+        yield client
 
 
 @pytest.fixture
