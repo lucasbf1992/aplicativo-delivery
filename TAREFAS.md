@@ -16,12 +16,12 @@ As dependências estão entre colchetes.
 - [x] **T0.10** Seed de restaurante fictício no formato Open Delivery (`seed/restaurante_exemplo.json`, gerado por `scripts/gerar_seed.py`)
 
 ## Fase 1: Schemas Open Delivery (v1.7.1)
-- [ ] **T1.1** Baixar o `openapi.yaml` para `docs/spec/` (referência fixa da versão)
-- [ ] **T1.2** Tipos comuns: `Price`, `Address`, `Image`, `ContactPhone`, enums (aceitando valores desconhecidos) [T1.1]
-- [ ] **T1.3** Schemas de merchant: `MerchantDescription`, `BasicInfo`, `Service`, `ServiceHours`, `Menu`, `Category`, `Item`, `ItemOffer`, `OptionGroup`, `Option`, `Availability` [T1.2]
-- [ ] **T1.4** Schemas de pedido: `Order`, `OrderItem`, `Payments`, `Customer`, `Delivery`, `Takeout`, `Indoor`, `Discounts`, `OtherFees` [T1.2]
-- [ ] **T1.5** Schemas de evento e ações: `Event`, `AckEvents`, `CancellationRequest`, `Tracking`, `MerchantUpdate`, `TokenResponse` [T1.2]
-- [ ] **T1.6** Testes validando os exemplos da própria spec e o seed [T1.3–T1.5]
+- [x] **T1.1** Baixar o `openapi.yaml` para `docs/spec/` (referência fixa da versão)
+- [x] **T1.2** Tipos comuns: `Price`, `Address`, `Image`, `ContactPhone`, enums (aceitando valores desconhecidos) [T1.1]
+- [x] **T1.3** Schemas de merchant: `MerchantDescription`, `BasicInfo`, `Service`, `ServiceHours`, `Menu`, `Category`, `Item`, `ItemOffer`, `OptionGroup`, `Option`, `Availability` [T1.2]
+- [x] **T1.4** Schemas de pedido: `Order`, `OrderItem`, `Payments`, `Customer`, `Delivery`, `Takeout`, `Indoor`, `Discounts`, `OtherFees` [T1.2]
+- [x] **T1.5** Schemas de evento e ações: `Event`, `AckEvents`, `CancellationRequest`, `Tracking`, `MerchantUpdate`, `TokenResponse` [T1.2]
+- [x] **T1.6** Testes validando os exemplos da própria spec e o seed [T1.3–T1.5]
 
 ## Fase 2: Catálogo e `GET /v1/merchant`
 - [ ] **T2.1** Models: `merchants`, `services`, `service_hours` + migração
