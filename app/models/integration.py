@@ -38,6 +38,9 @@ class MerchantIntegrationRow(Base):
     )
     client_id: Mapped[str] = mapped_column(String(200))
     client_secret: Mapped[str] = mapped_column(String(500))
+    # Hash da API key que esta OA usa em GET /v1/merchant. Cada OA tem a sua, para que o
+    # onboarding de uma não derrube o acesso das outras.
+    api_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     # orderingAppMerchantId devolvido pela OA no onboarding.
     oa_merchant_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # PENDENTE | OK | FALHOU

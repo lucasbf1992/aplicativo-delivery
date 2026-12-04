@@ -131,8 +131,11 @@ novos de versões futuras.
   e nunca sai em respostas da API.
 - **`menuUpdated` está em `x-webhooks` na spec**, não em `paths`. Implementamos
   `POST {OA}/v1/menuUpdated` com corpo vazio, que faz a OA reler `GET /v1/merchant`.
-- **Onboarding gera uma API key nova** e a envia à OA em `getMerchantURL.apiKey`. O ERP guarda
-  só o hash. Cada onboarding repetido troca a chave.
+- **Cada vínculo merchant × OA tem a própria API key.** O onboarding gera a chave, envia à OA em
+  `getMerchantURL.apiKey` e guarda só o hash no vínculo (`merchant_integrations.api_key_hash`).
+  `GET /v1/merchant` aceita a chave do merchant ou a de qualquer vínculo. Um onboarding refeito
+  troca só a chave daquela OA, e o hash novo só é gravado se a OA aceitar. Uma chave única por
+  merchant foi descartada: uma segunda OA invalidava a primeira.
 - **Credenciais do mock** são cadastradas por `POST /mock/clientes` (não por variável de ambiente),
   e os tokens e merchants do mock ficam no banco dele.
 

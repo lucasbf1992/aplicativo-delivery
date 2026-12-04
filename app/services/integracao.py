@@ -14,6 +14,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.security import generate_api_key, hash_api_key
 from app.integrations.oa_client import ClienteOA, OAErro
 from app.models.integration import IntegrationRow, MerchantIntegrationRow, OATokenRow
 from app.models.merchant import MerchantRow
@@ -143,10 +144,11 @@ async def enviar_onboarding(
     public_base_url: str,
     vinculo_id: str,
 ) -> None:
-    """PUT /v1/merchantOnboarding. Gera uma API key nova e a entrega à OA.
+    """PUT /v1/merchantOnboarding com uma API key nova, só deste vínculo.
 
-    A chave só existe em claro durante esta chamada: o ERP guarda o hash, e a OA guarda a chave
-    para chamar GET /v1/merchant. Cada onboarding repetido gera uma chave nova.
+    A chave vai em claro para a OA, e o ERP guarda só o hash, no próprio vínculo. O hash novo só
+    é gravado se a OA aceitar: se o onboarding falhar, a chave anterior deste vínculo continua
+    valendo. As chaves das outras OAs não são tocadas.
     """
     async with sessionmaker() as session:
         carregado = await _carregar(session, vinculo_id)
@@ -154,7 +156,7 @@ async def enviar_onboarding(
             raise catalogo.NaoEncontrado(f"vínculo {vinculo_id} não existe")
         vinculo, integracao = carregado
         merchant_id = vinculo.merchant_id
-        chave = await catalogo.rotacionar_chave(session, merchant_id)
+        chave = generate_api_key()
         info = od.MerchantAPIInfo.model_validate(
             {
                 "getMerchantURL": {
@@ -178,6 +180,7 @@ async def enviar_onboarding(
     await _registrar(
         sessionmaker,
         vinculo_id,
+        api_key_hash=hash_api_key(chave),
         onboarding_status=OK,
         onboarding_erro=None,
         oa_merchant_id=(resposta.orderingAppMerchantId if resposta else None)
@@ -192,11 +195,15 @@ async def notificar_cardapio(
     merchant_id: str,
     vinculo_id: str | None = None,
 ) -> None:
-    """POST /v1/menuUpdated para cada vínculo com onboarding OK (ou só para um, se informado)."""
+    """POST /v1/menuUpdated para cada vínculo que tem uma chave aceita pela OA (ou só para um).
+
+    O critério é a chave, não o último onboarding: depois de um onboarding refeito que falhou, a
+    OA continua com a chave anterior e segue precisando do aviso.
+    """
     async with sessionmaker() as session:
         consulta = select(MerchantIntegrationRow.id).where(
             MerchantIntegrationRow.merchant_id == merchant_id,
-            MerchantIntegrationRow.onboarding_status == OK,
+            MerchantIntegrationRow.api_key_hash.is_not(None),
         )
         if vinculo_id is not None:
             consulta = consulta.where(MerchantIntegrationRow.id == vinculo_id)

@@ -24,6 +24,7 @@ from app.models.catalog import (
     OptionGroupRow,
     OptionRow,
 )
+from app.models.integration import MerchantIntegrationRow
 from app.models.merchant import MerchantRow, ServiceHoursRow, ServiceRow
 from app.schemas.opendelivery import merchant as od
 
@@ -346,6 +347,11 @@ async def listar(session: AsyncSession) -> list[MerchantRow]:
 
 
 async def merchant_da_chave(session: AsyncSession, chave: str) -> str | None:
+    """Merchant dono da API key: a chave do próprio merchant ou a de algum vínculo com OA."""
+    h = hash_api_key(chave)
+    merchant_id = await session.scalar(select(MerchantRow.id).where(MerchantRow.api_key_hash == h))
+    if merchant_id is not None:
+        return merchant_id
     return await session.scalar(
-        select(MerchantRow.id).where(MerchantRow.api_key_hash == hash_api_key(chave))
+        select(MerchantIntegrationRow.merchant_id).where(MerchantIntegrationRow.api_key_hash == h)
     )

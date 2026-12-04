@@ -37,22 +37,27 @@ async def ambiente(tmp_path):
         )
     )
     oa = create_mock_app(MockSettings(database_url=f"sqlite+aiosqlite:///{tmp_path}/oa.db"))
-    async with LifespanManager(erp), LifespanManager(oa):
+    oa2 = create_mock_app(MockSettings(database_url=f"sqlite+aiosqlite:///{tmp_path}/oa2.db"))
+    async with LifespanManager(erp), LifespanManager(oa), LifespanManager(oa2):
         await erp.state.db.create_all(Base)
         rotas = {
             "erp": httpx.ASGITransport(app=erp),
             "mock-oa": httpx.ASGITransport(app=oa),
+            "mock-oa-2": httpx.ASGITransport(app=oa2),
         }
         http = httpx.AsyncClient(transport=Roteador(rotas))
         erp.state.http = http
         oa.state.http = http
+        oa2.state.http = http
         clientes = SimpleNamespace(
             erp=httpx.AsyncClient(transport=rotas["erp"], base_url="http://erp"),
             oa=httpx.AsyncClient(transport=rotas["mock-oa"], base_url="http://mock-oa"),
+            oa2=httpx.AsyncClient(transport=rotas["mock-oa-2"], base_url="http://mock-oa-2"),
         )
         yield clientes
         await clientes.erp.aclose()
         await clientes.oa.aclose()
+        await clientes.oa2.aclose()
         await http.aclose()
 
 
@@ -182,3 +187,67 @@ async def test_token_revogado_na_oa_e_renovado_sem_erro(ambiente, seed):
 
     link = (await ambiente.erp.get(f"/erp/merchants/{mid}/integrations/{vinculo['id']}")).json()
     assert link["cardapio"]["status"] == "OK"
+
+
+async def _segunda_oa(amb, mid: str) -> tuple[str, str]:
+    """Cadastra a segunda OA (outro simulador) e a integração no ERP. Devolve a integração."""
+    await amb.oa2.post(
+        "/mock/clientes",
+        json={"client_id": "cli-2", "client_secret": "sec-2", "merchant_id": mid},
+    )
+    integracao = await amb.erp.post(
+        "/erp/integrations",
+        json={"nome": "OA 2", "base_url": "http://mock-oa-2", "app_id": "app-2"},
+    )
+    return integracao.json()["id"]
+
+
+async def _editar_item(amb, seed: dict, nome: str) -> None:
+    item = copy.deepcopy(seed["items"][0])
+    item["name"] = nome
+    assert (
+        await amb.erp.put(f"/erp/merchants/{seed['id']}/items/{item['id']}", json=item)
+    ).status_code == 200
+
+
+async def test_duas_oas_continuam_lendo_o_merchant_depois_de_novos_onboardings(ambiente, seed):
+    """Regressão: cada vínculo tem a própria API key. Onboarding de uma OA não invalida a outra."""
+    mid, integracao_1 = await _preparar(ambiente, seed)
+    await _vincular(ambiente, mid, integracao_1)
+    integracao_2 = await _segunda_oa(ambiente, mid)
+    vinculo_2 = (
+        await ambiente.erp.post(
+            f"/erp/merchants/{mid}/integrations",
+            json={"integration_id": integracao_2, "client_id": "cli-2", "client_secret": "sec-2"},
+        )
+    ).json()
+    assert vinculo_2["onboarding"]["status"] == "OK"
+
+    await _editar_item(ambiente, seed, "Depois do segundo onboarding")
+    assert (await ambiente.oa.get(f"/mock/merchants/{mid}")).json()["ultimo_status"] == "SUCCESS"
+    assert (await ambiente.oa2.get(f"/mock/merchants/{mid}")).json()["ultimo_status"] == "SUCCESS"
+
+    # Refazer o onboarding da OA 2 troca só a chave dela; a OA 1 segue lendo com a dela.
+    await ambiente.erp.post(f"/erp/merchants/{mid}/integrations/{vinculo_2['id']}/onboarding")
+    await _editar_item(ambiente, seed, "Depois de refazer o onboarding da OA 2")
+    assert (await ambiente.oa.get(f"/mock/merchants/{mid}")).json()["ultimo_status"] == "SUCCESS"
+    assert (await ambiente.oa2.get(f"/mock/merchants/{mid}")).json()["ultimo_status"] == "SUCCESS"
+
+
+async def test_onboarding_refeito_que_falha_mantem_a_chave_que_a_oa_ja_tem(ambiente, seed):
+    """Se o novo onboarding falha, a OA segue com a chave anterior, que tem que valer."""
+    mid, integracao_id = await _preparar(ambiente, seed)
+    vinculo = await _vincular(ambiente, mid, integracao_id)
+    await ambiente.oa.delete("/mock/clientes/cli-1")  # o próximo onboarding não consegue token
+    refeito = await ambiente.erp.post(
+        f"/erp/merchants/{mid}/integrations/{vinculo['id']}/onboarding"
+    )
+    assert refeito.json()["onboarding"]["status"] == "FALHOU"
+
+    await ambiente.oa.post(
+        "/mock/clientes",
+        json={"client_id": "cli-1", "client_secret": "sec-1", "merchant_id": mid},
+    )
+    await _editar_item(ambiente, seed, "Lido com a chave anterior")
+
+    assert (await ambiente.oa.get(f"/mock/merchants/{mid}")).json()["ultimo_status"] == "SUCCESS"
