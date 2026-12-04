@@ -123,6 +123,19 @@ novos de versões futuras.
   Vamos aceitar valores desconhecidos sem quebrar e gravá-los mesmo assim.
 - Credenciais OAuth são por merchant (emitidas pela OA). O modelo de dados prevê isso.
 
+### Decisões da Fase 3 (divergências entre o brief e a spec)
+
+- **Credenciais por vínculo, não por integração.** A spec exige uma credencial OAuth por merchant.
+  O brief previa `client_id`/`client_secret` na integração; seguimos a spec. Ficam em
+  `merchant_integrations`, e o `client_secret` fica legível no banco (o cliente OAuth precisa dele)
+  e nunca sai em respostas da API.
+- **`menuUpdated` está em `x-webhooks` na spec**, não em `paths`. Implementamos
+  `POST {OA}/v1/menuUpdated` com corpo vazio, que faz a OA reler `GET /v1/merchant`.
+- **Onboarding gera uma API key nova** e a envia à OA em `getMerchantURL.apiKey`. O ERP guarda
+  só o hash. Cada onboarding repetido troca a chave.
+- **Credenciais do mock** são cadastradas por `POST /mock/clientes` (não por variável de ambiente),
+  e os tokens e merchants do mock ficam no banco dele.
+
 ## 7. Decisões em aberto
 
 1. Incluir o simulador de OA (`mock_oa`)? (recomendado: sim)

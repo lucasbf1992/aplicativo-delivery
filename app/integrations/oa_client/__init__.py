@@ -1,0 +1,138 @@
+"""Cliente httpx da Ordering Application (OA), visto pelo ERP (Software Service).
+
+Regras:
+- Token OAuth2 client_credentials por vínculo (a spec exige uma credencial por merchant).
+- O token fica em um `CacheToken` (banco na aplicação, memória nos testes) e é renovado 60 s
+  antes de expirar.
+- Um 401 provoca uma única renovação do token e uma repetição; um segundo 401 vira erro.
+- Toda chamada tem timeout explícito (conexão 5 s, leitura/escrita 10 s).
+"""
+
+from datetime import UTC, datetime, timedelta
+from typing import Protocol
+
+import httpx
+
+from app.schemas.opendelivery import merchant as od
+from app.schemas.opendelivery.auth import TokenRequest, TokenResponse
+
+TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+MARGEM_RENOVACAO = timedelta(seconds=60)
+
+
+class OAErro(Exception):
+    """A OA respondeu com erro (`status`), ou não respondeu (`status` é None: timeout, conexão)."""
+
+    def __init__(self, status: int | None, detalhe: str) -> None:
+        super().__init__(f"OA {status if status is not None else 'sem resposta'}: {detalhe}")
+        self.status = status
+        self.detalhe = detalhe
+
+
+class CacheToken(Protocol):
+    async def ler(self) -> tuple[str, datetime] | None: ...
+
+    async def gravar(self, token: str, expira_em: datetime) -> None: ...
+
+
+class CacheMemoria:
+    def __init__(self) -> None:
+        self._valor: tuple[str, datetime] | None = None
+
+    async def ler(self) -> tuple[str, datetime] | None:
+        return self._valor
+
+    async def gravar(self, token: str, expira_em: datetime) -> None:
+        self._valor = (token, expira_em)
+
+
+def _garantir_ok(resposta: httpx.Response) -> None:
+    if resposta.status_code >= 300:
+        raise OAErro(resposta.status_code, resposta.text[:300])
+
+
+class ClienteOA:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        base_url: str,
+        client_id: str,
+        client_secret: str,
+        cache: CacheToken,
+    ) -> None:
+        self.http = http
+        self.base_url = base_url.rstrip("/")
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.cache = cache
+
+    async def token(self, *, forcar: bool = False) -> str:
+        if not forcar:
+            guardado = await self.cache.ler()
+            if guardado and guardado[1] - MARGEM_RENOVACAO > datetime.now(UTC):
+                return guardado[0]
+        return await self._emitir_token()
+
+    async def _emitir_token(self) -> str:
+        pedido = TokenRequest(client_id=self.client_id, client_secret=self.client_secret)
+        resposta = await self._enviar("POST", "/oauth/token", data=pedido.to_od())
+        _garantir_ok(resposta)
+        token = TokenResponse.model_validate(resposta.json())
+        # Sem expires_in, o token vale zero segundos: pede de novo na próxima chamada.
+        expira_em = datetime.now(UTC) + timedelta(seconds=token.expires_in or 0)
+        await self.cache.gravar(token.access_token, expira_em)
+        return token.access_token
+
+    async def _enviar(
+        self, metodo: str, caminho: str, *, token: str | None = None, **corpo
+    ) -> httpx.Response:
+        cabecalhos = {"Authorization": f"Bearer {token}"} if token else {}
+        try:
+            return await self.http.request(
+                metodo,
+                self.base_url + caminho,
+                headers=cabecalhos,
+                timeout=TIMEOUT,
+                **corpo,
+            )
+        except httpx.HTTPError as e:
+            raise OAErro(None, f"{type(e).__name__}: {e}") from e
+
+    async def _autenticado(self, metodo: str, caminho: str, **corpo) -> httpx.Response:
+        resposta = await self._enviar(metodo, caminho, token=await self.token(), **corpo)
+        if resposta.status_code == 401:
+            resposta = await self._enviar(
+                metodo, caminho, token=await self.token(forcar=True), **corpo
+            )
+        return resposta
+
+    async def onboarding(
+        self, merchant_id: str, info: od.MerchantAPIInfo
+    ) -> od.MerchantAPIInfo | None:
+        """PUT /v1/merchantOnboarding?merchantId=..."""
+        resposta = await self._autenticado(
+            "PUT",
+            "/v1/merchantOnboarding",
+            params={"merchantId": merchant_id},
+            json=info.to_od(),
+        )
+        _garantir_ok(resposta)
+        if resposta.status_code == 204 or not resposta.content:
+            return None
+        return od.MerchantAPIInfo.model_validate(resposta.json())
+
+    async def menu_atualizado(self) -> None:
+        """POST /v1/menuUpdated com corpo vazio: a OA relê GET /v1/merchant."""
+        resposta = await self._autenticado("POST", "/v1/menuUpdated", content=b"")
+        _garantir_ok(resposta)
+
+    async def status(self, merchant_id: str) -> od.MerchantStatus:
+        """GET /v1/merchantStatus?merchantId=..."""
+        resposta = await self._autenticado(
+            "GET", "/v1/merchantStatus", params={"merchantId": merchant_id}
+        )
+        _garantir_ok(resposta)
+        return od.MerchantStatus.model_validate(resposta.json())
+
+
+__all__ = ["ClienteOA", "CacheMemoria", "CacheToken", "OAErro", "TIMEOUT"]

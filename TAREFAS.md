@@ -36,13 +36,13 @@ As dependências estão entre colchetes.
 - [x] **T2.10** Teste de ida e volta: importar o seed e conferir que `GET /v1/merchant` devolve o mesmo conteúdo [T2.7, T2.9]
 
 ## Fase 3: Cliente da OA e integração de merchant
-- [ ] **T3.1** Models: `integrations`, `merchant_integrations`, `oa_tokens` + CRUD `/erp/integrations`
-- [ ] **T3.2** Cliente httpx da OA com token `client_credentials` em cache e renovação [T1.5, T3.1]
-- [ ] **T3.3** Mock OA: `POST /oauth/token` emitindo credenciais de teste [T0.7]
-- [ ] **T3.4** `PUT merchantOnboarding` (ERP → OA) + endpoint no mock [T3.2]
-- [ ] **T3.5** `POST menuUpdated` disparado ao alterar catálogo + endpoint no mock (que relê `GET /v1/merchant`) [T2.6, T3.2]
-- [ ] **T3.6** `GET merchantStatus` + endpoint no mock [T3.2]
-- [ ] **T3.7** Testes com respx e e2e com mock OA [T3.3–T3.6]
+- [x] **T3.1** Models: `integrations`, `merchant_integrations`, `oa_tokens` + CRUD `/erp/integrations`
+- [x] **T3.2** Cliente httpx da OA com token `client_credentials` em cache e renovação [T1.5, T3.1]
+- [x] **T3.3** Mock OA: `POST /oauth/token` emitindo credenciais de teste [T0.7]
+- [x] **T3.4** `PUT merchantOnboarding` (ERP → OA) + endpoint no mock [T3.2]
+- [x] **T3.5** `POST menuUpdated` disparado ao alterar catálogo + endpoint no mock (que relê `GET /v1/merchant`) [T2.6, T3.2]
+- [x] **T3.6** `GET merchantStatus` + endpoint no mock [T3.2]
+- [x] **T3.7** Testes com respx e e2e com mock OA [T3.3–T3.6]
 
 ## Fase 4: Entrada de pedidos
 - [ ] **T4.1** Models: `orders`, `order_items`, `order_payments`, `events` (`event_id` único) + migração

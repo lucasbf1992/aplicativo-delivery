@@ -86,6 +86,47 @@ por exemplo, oferta com item inexistente é recusada com 422) e atualiza `lastUp
 **Pendente:** as rotas `/erp` não têm autenticação. A Fase 2 não definiu quem pode usá-las; até
 definir, não exponha o ERP fora da máquina de desenvolvimento.
 
+## Integração com a OA (Ordering Application)
+
+O ERP conversa com uma OA em três momentos: onboarding (`PUT /v1/merchantOnboarding`), aviso de
+cardápio (`POST /v1/menuUpdated`) e status (`GET /v1/merchantStatus`). O simulador `mock_oa/` faz
+o papel da OA para testes e desenvolvimento.
+
+Rodar o ERP e o simulador (portas de exemplo; o ERP precisa saber a própria URL pública, que vai
+para a OA no onboarding):
+
+```bash
+ERP_PUBLIC_BASE_URL=http://localhost:8000 uv run uvicorn app.main:app --port 8000
+uv run uvicorn mock_oa.main:app --port 8001
+```
+
+Cadastrar a integração e vincular um merchant (a OA emite a credencial por merchant):
+
+```bash
+# 1) Cadastrar a credencial no simulador (em uma OA real, quem faz isso é a OA)
+curl -X POST http://localhost:8001/mock/clientes -H 'content-type: application/json' \
+  -d '{"client_id":"cli-1","client_secret":"sec-1","merchant_id":"<id do merchant>"}'
+
+# 2) Cadastrar a OA no ERP
+curl -X POST http://localhost:8000/erp/integrations -H 'content-type: application/json' \
+  -d '{"nome":"OA de teste","base_url":"http://localhost:8001","app_id":"app-1"}'
+
+# 3) Vincular o merchant: faz o onboarding e devolve o estado
+curl -X POST http://localhost:8000/erp/merchants/<id>/integrations -H 'content-type: application/json' \
+  -d '{"integration_id":"<id da integração>","client_id":"cli-1","client_secret":"sec-1"}'
+```
+
+Depois disso, cada alteração de cardápio ou de merchant avisa a OA em segundo plano. A OA relê
+`GET /v1/merchant`. Falha da OA não desfaz a gravação: o resultado fica no vínculo
+(`GET /erp/merchants/<id>/integrations/<vinculo>`, campos `onboarding` e `cardapio`). Para tentar
+de novo: `POST .../onboarding` ou `POST .../cardapio`. Para ver o processamento na OA:
+`GET .../status` (502 se a OA não responder).
+
+Rotas: `/erp/integrations` (CRUD), `/erp/merchants/{id}/integrations` (vincular, listar, ler,
+desvincular, refazer onboarding, avisar cardápio, status). O `client_secret` nunca é devolvido.
+
+Sem fila: falhas de aviso não são reenviadas sozinhas (fica para a Fase 4/5, junto com o worker).
+
 ## Migrações
 
 ```bash

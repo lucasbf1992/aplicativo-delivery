@@ -1,6 +1,6 @@
 """Models SQLAlchemy do ERP. Importe aqui cada módulo novo para o Alembic enxergar."""
 
 from app.core.database import Base
-from app.models import catalog, merchant
+from app.models import catalog, integration, merchant
 
-__all__ = ["Base", "catalog", "merchant"]
+__all__ = ["Base", "catalog", "integration", "merchant"]

@@ -6,7 +6,7 @@ Sem autenticação por enquanto: a Fase 2 não define quem pode usar o ERP. Ver 
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,12 +14,22 @@ from app.api.deps import get_session
 from app.schemas.erp.merchant import MerchantDados, MerchantNovo
 from app.schemas.opendelivery import merchant as od
 from app.schemas.opendelivery.common import DateTime, ODModel
-from app.services import catalogo, importacao
+from app.services import catalogo, importacao, integracao
 
 router = APIRouter(prefix="/erp/merchants", tags=["erp"])
 
 Sessao = Annotated[AsyncSession, Depends(get_session)]
 _data_od = TypeAdapter(DateTime)  # mesma serialização de datas da spec usada no Merchant
+
+
+def _avisar_oa(request: Request, background: BackgroundTasks, merchant_id: str) -> None:
+    """Depois da resposta, avisa as OAs vinculadas que o cardápio mudou. Não bloqueia a gravação."""
+    background.add_task(
+        integracao.notificar_cardapio_em_segundo_plano,
+        request.app.state.db.sessionmaker,
+        request.app.state.http,
+        merchant_id,
+    )
 
 
 async def _executar(operacao):
@@ -82,9 +92,12 @@ async def criar_merchant(corpo: MerchantNovo, session: Sessao) -> dict:
 
 
 @router.post("/import")
-async def importar(corpo: od.Merchant, session: Sessao) -> dict:
+async def importar(
+    corpo: od.Merchant, request: Request, background: BackgroundTasks, session: Sessao
+) -> dict:
     """Importa um merchant no formato Open Delivery (upsert por ID, idempotente)."""
     resultado = await _executar(importacao.importar_merchant(session, corpo))
+    _avisar_oa(request, background, resultado.merchant_id)
     return {"id": resultado.merchant_id, "criado": resultado.criado, "apiKey": resultado.api_key}
 
 
@@ -95,13 +108,20 @@ async def ler_merchant(merchant_id: str, session: Sessao) -> dict:
 
 
 @router.put("/{merchant_id}")
-async def atualizar_merchant(merchant_id: str, corpo: MerchantDados, session: Sessao) -> dict:
+async def atualizar_merchant(
+    merchant_id: str,
+    corpo: MerchantDados,
+    request: Request,
+    background: BackgroundTasks,
+    session: Sessao,
+) -> dict:
     def mutacao(doc: dict) -> None:
         doc["status"] = corpo.status
         doc["TTL"] = corpo.TTL
         doc["basicInfo"] = corpo.basicInfo.to_od()
 
     doc = await _executar(catalogo.alterar(session, merchant_id, mutacao))
+    _avisar_oa(request, background, merchant_id)
     return doc.to_od()
 
 
@@ -142,7 +162,13 @@ def _registrar_colecao(caminho: str, chave: str, schema: type[ODModel]) -> None:
         return doc.to_od().get(chave, [])
 
     @router.post(base, status_code=201, name=f"criar_{chave}")
-    async def criar(merchant_id: str, corpo: schema, session: Sessao) -> dict:  # type: ignore[valid-type]
+    async def criar(
+        merchant_id: str,
+        corpo: schema,  # type: ignore[valid-type]
+        request: Request,
+        background: BackgroundTasks,
+        session: Sessao,
+    ) -> dict:
         def mutacao(doc: dict) -> None:
             lista = doc.setdefault(chave, [])
             if _posicao(lista, corpo.id) is not None:  # type: ignore[attr-defined]
@@ -150,6 +176,7 @@ def _registrar_colecao(caminho: str, chave: str, schema: type[ODModel]) -> None:
             lista.append(corpo.to_od())  # type: ignore[attr-defined]
 
         await _executar(catalogo.alterar(session, merchant_id, mutacao))
+        _avisar_oa(request, background, merchant_id)
         return corpo.to_od()  # type: ignore[attr-defined]
 
     @router.get(f"{base}/{{objeto_id}}", name=f"ler_{chave}")
@@ -165,8 +192,10 @@ def _registrar_colecao(caminho: str, chave: str, schema: type[ODModel]) -> None:
     async def substituir(
         merchant_id: str,
         objeto_id: str,
-        corpo: schema,
-        session: Sessao,  # type: ignore[valid-type]
+        corpo: schema,  # type: ignore[valid-type]
+        request: Request,
+        background: BackgroundTasks,
+        session: Sessao,
     ) -> dict:
         if corpo.id != objeto_id:  # type: ignore[attr-defined]
             raise HTTPException(422, "o id do corpo precisa ser igual ao da URL")
@@ -179,10 +208,17 @@ def _registrar_colecao(caminho: str, chave: str, schema: type[ODModel]) -> None:
             lista[i] = corpo.to_od()  # type: ignore[attr-defined]
 
         await _executar(catalogo.alterar(session, merchant_id, mutacao))
+        _avisar_oa(request, background, merchant_id)
         return corpo.to_od()  # type: ignore[attr-defined]
 
     @router.delete(f"{base}/{{objeto_id}}", status_code=204, name=f"apagar_{chave}")
-    async def apagar(merchant_id: str, objeto_id: str, session: Sessao) -> Response:
+    async def apagar(
+        merchant_id: str,
+        objeto_id: str,
+        request: Request,
+        background: BackgroundTasks,
+        session: Sessao,
+    ) -> Response:
         def mutacao(doc: dict) -> None:
             lista = doc.get(chave) or []
             i = _posicao(lista, objeto_id)
@@ -191,6 +227,7 @@ def _registrar_colecao(caminho: str, chave: str, schema: type[ODModel]) -> None:
             del lista[i]
 
         await _executar(catalogo.alterar(session, merchant_id, mutacao))
+        _avisar_oa(request, background, merchant_id)
         return Response(status_code=204)
 
 
