@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 import respx
 
@@ -156,6 +157,19 @@ async def _vinculo_id(app, seed: dict) -> str:
         )
 
 
+def _outra_loja(seed: dict) -> dict:
+    """Cópia do seed com outro merchant e outros ids para todas as entidades (ids são globais)."""
+    import re
+    import uuid
+
+    texto = json.dumps(seed)
+    texto = texto.replace(seed["id"], "22222333000182-aaaa-bbbb-cccc-dddddddddddd")
+    uuids = set(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", texto))
+    for antigo in uuids:
+        texto = texto.replace(antigo, str(uuid.uuid5(uuid.NAMESPACE_URL, antigo)))
+    return json.loads(texto)
+
+
 def _evento_json(event_id: str, order_id: str = "ord-1") -> dict:
     return {
         "eventId": event_id,
@@ -205,3 +219,45 @@ async def test_polling_vazio_204_nao_faz_ack(erp_client, seed, oa_mock):
     await pedidos.consultar_polling(app.state.db.sessionmaker, app.state.http, vinculo_id)
 
     assert not ack.called
+
+
+async def test_polling_duas_lojas_na_mesma_oa_nao_mistura_pedidos(erp_client, seed, oa_mock):
+    """Hub: uma credencial, duas lojas. Cada vínculo recebe só os eventos da sua loja."""
+    from sqlalchemy import select
+
+    from app.models.integration import MerchantIntegrationRow
+    from app.services import pedidos
+
+    loja_b = _outra_loja(seed)
+    await _vinculo(erp_client, seed)
+    await _vinculo(erp_client, loja_b)
+    app = erp_client._transport.app
+    async with app.state.db.sessionmaker() as session:
+        vinculos = {
+            linha.merchant_id: linha.id
+            for linha in (await session.scalars(select(MerchantIntegrationRow))).all()
+        }
+
+    eventos_por_loja = {
+        seed["id"]: [_evento_json("ev-a1", "ord-a1")],
+        loja_b["id"]: [_evento_json("ev-b1", "ord-b1")],
+    }
+
+    def polling(request: httpx.Request) -> httpx.Response:
+        loja = request.headers["x-polling-merchants"]
+        return httpx.Response(200, json=eventos_por_loja[loja])
+
+    oa_mock.get(f"{OA}/v1/events:polling").mock(side_effect=polling)
+    oa_mock.get(f"{OA}/v1/orders/ord-a1").respond(200, json={"id": "ord-a1"})
+    oa_mock.get(f"{OA}/v1/orders/ord-b1").respond(200, json={"id": "ord-b1"})
+    ack = oa_mock.post(f"{OA}/v1/events/acknowledgment").respond(204)
+
+    await pedidos.consultar_polling(app.state.db.sessionmaker, app.state.http, vinculos[seed["id"]])
+    await pedidos.consultar_polling(
+        app.state.db.sessionmaker, app.state.http, vinculos[loja_b["id"]]
+    )
+
+    lojas = {p["id"]: p["vinculo_id"] for p in (await erp_client.get("/erp/orders")).json()}
+    assert lojas == {"ord-a1": vinculos[seed["id"]], "ord-b1": vinculos[loja_b["id"]]}
+    acks = [json.loads(c.request.content) for c in ack.calls]
+    assert [[item["id"] for item in lote] for lote in acks] == [["ev-a1"], ["ev-b1"]]

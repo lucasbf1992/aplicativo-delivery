@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 
 import httpx
@@ -12,10 +13,16 @@ from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.services import pedidos
 
+log = logging.getLogger(__name__)
+
 
 async def _polling_periodico(app: FastAPI, intervalo: int) -> None:
     while True:
-        await pedidos.ciclo_polling(app.state.db.sessionmaker, app.state.http)
+        try:
+            await pedidos.ciclo_polling(app.state.db.sessionmaker, app.state.http)
+        except Exception:
+            # Erro fora de um vínculo (ex.: banco indisponível): registra e tenta no próximo ciclo.
+            log.exception("falha no ciclo de polling; tentando de novo no próximo")
         await asyncio.sleep(intervalo)
 
 

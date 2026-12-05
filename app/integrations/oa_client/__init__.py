@@ -15,7 +15,7 @@ import httpx
 from pydantic import TypeAdapter
 
 from app.schemas.opendelivery import merchant as od
-from app.schemas.opendelivery.auth import TokenRequest, TokenResponse
+from app.schemas.opendelivery.auth import HEADER_POLLING_MERCHANTS, TokenRequest, TokenResponse
 from app.schemas.opendelivery.event import Event
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -86,9 +86,16 @@ class ClienteOA:
         return token.access_token
 
     async def _enviar(
-        self, metodo: str, caminho: str, *, token: str | None = None, **corpo
+        self,
+        metodo: str,
+        caminho: str,
+        *,
+        token: str | None = None,
+        headers: dict[str, str] | None = None,
+        **corpo,
     ) -> httpx.Response:
         cabecalhos = {"Authorization": f"Bearer {token}"} if token else {}
+        cabecalhos |= headers or {}
         try:
             return await self.http.request(
                 metodo,
@@ -142,9 +149,14 @@ class ClienteOA:
         _garantir_ok(resposta)
         return resposta.json()
 
-    async def polling(self) -> list:
-        """GET /v1/events:polling: 204 quando não há eventos."""
-        resposta = await self._autenticado("GET", "/v1/events:polling")
+    async def polling(self, merchant_id: str) -> list:
+        """GET /v1/events:polling só para esta loja. Com uma credencial para várias lojas (hub),
+        sem o cabeçalho a OA devolve os eventos de todas, e a loja errada receberia o pedido."""
+        resposta = await self._autenticado(
+            "GET",
+            "/v1/events:polling",
+            headers={HEADER_POLLING_MERCHANTS: merchant_id},
+        )
         _garantir_ok(resposta)
         if resposta.status_code == 204 or not resposta.content:
             return []

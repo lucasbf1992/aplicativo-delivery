@@ -87,7 +87,7 @@ async def consultar_polling(
         return 0
     vinculo, integrado = carregado
     cliente = integracao._cliente(http, sessionmaker, vinculo, integrado)
-    eventos = await cliente.polling()
+    eventos = await cliente.polling(vinculo.merchant_id)
     novos = 0
     for evento in eventos:
         if await registrar_evento(sessionmaker, http, vinculo_id, evento):
