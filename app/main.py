@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI
@@ -9,6 +10,13 @@ from app.api.erp import router as erp_router
 from app.api.opendelivery import router as opendelivery_router
 from app.core.config import Settings, get_settings
 from app.core.database import Database
+from app.services import pedidos
+
+
+async def _polling_periodico(app: FastAPI, intervalo: int) -> None:
+    while True:
+        await pedidos.ciclo_polling(app.state.db.sessionmaker, app.state.http)
+        await asyncio.sleep(intervalo)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,7 +28,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = Database(settings.database_url, settings.sql_echo)
         # Cliente HTTP compartilhado para chamar a OA; testes podem trocá-lo por um roteado.
         app.state.http = httpx.AsyncClient()
+        tarefa = None
+        if settings.polling_enabled:
+            tarefa = asyncio.create_task(_polling_periodico(app, settings.polling_interval_seconds))
         yield
+        if tarefa is not None:
+            tarefa.cancel()
+            with suppress(asyncio.CancelledError):
+                await tarefa
         await app.state.http.aclose()
         await app.state.db.dispose()
 

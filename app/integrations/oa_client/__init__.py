@@ -12,9 +12,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import httpx
+from pydantic import TypeAdapter
 
 from app.schemas.opendelivery import merchant as od
 from app.schemas.opendelivery.auth import TokenRequest, TokenResponse
+from app.schemas.opendelivery.event import Event
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 MARGEM_RENOVACAO = timedelta(seconds=60)
@@ -139,6 +141,21 @@ class ClienteOA:
         resposta = await self._autenticado("GET", f"/v1/orders/{order_id}")
         _garantir_ok(resposta)
         return resposta.json()
+
+    async def polling(self) -> list:
+        """GET /v1/events:polling: 204 quando não há eventos."""
+        resposta = await self._autenticado("GET", "/v1/events:polling")
+        _garantir_ok(resposta)
+        if resposta.status_code == 204 or not resposta.content:
+            return []
+        return TypeAdapter(list[Event]).validate_python(resposta.json())
+
+    async def confirmar_eventos(self, acks: list) -> None:
+        """POST /v1/events/acknowledgment: lote de até 100 eventos já gravados no ERP."""
+        resposta = await self._autenticado(
+            "POST", "/v1/events/acknowledgment", json=[a.to_od() for a in acks]
+        )
+        _garantir_ok(resposta)
 
     async def acao_pedido(self, order_id: str, acao: str) -> None:
         """POST /v1/orders/{orderId}/{acao} (confirm, preparing, readyForPickup, dispatch...).

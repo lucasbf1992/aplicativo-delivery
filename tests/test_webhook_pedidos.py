@@ -141,3 +141,67 @@ async def test_oa_recusa_acao_e_erp_mostra_o_motivo(erp_client, seed, oa_mock):
 
     assert resposta.status_code == 422
     assert "ação não permitida" in resposta.json()["detail"]
+
+
+async def _vinculo_id(app, seed: dict) -> str:
+    from sqlalchemy import select
+
+    from app.models.integration import MerchantIntegrationRow
+
+    async with app.state.db.sessionmaker() as session:
+        return await session.scalar(
+            select(MerchantIntegrationRow.id).where(
+                MerchantIntegrationRow.merchant_id == seed["id"]
+            )
+        )
+
+
+def _evento_json(event_id: str, order_id: str = "ord-1") -> dict:
+    return {
+        "eventId": event_id,
+        "eventType": "CREATED",
+        "orderId": order_id,
+        "orderURL": f"{OA}/v1/orders/{order_id}",
+        "createdAt": "2026-12-05T13:00:00Z",
+    }
+
+
+async def test_polling_grava_uma_vez_e_faz_ack_depois(erp_client, seed, oa_mock):
+    from app.services import pedidos
+
+    await _vinculo(erp_client, seed)
+    app = erp_client._transport.app
+    oa_mock.get(f"{OA}/v1/events:polling").respond(
+        200, json=[_evento_json("ev-p1"), _evento_json("ev-p2")]
+    )
+    ack = oa_mock.post(f"{OA}/v1/events/acknowledgment").respond(204)
+
+    vinculo_id = await _vinculo_id(app, seed)
+    primeiro = await pedidos.consultar_polling(
+        app.state.db.sessionmaker, app.state.http, vinculo_id
+    )
+    assert primeiro == 2
+    assert ack.call_count == 1
+    ids_ack = [item["id"] for item in json.loads(ack.calls.last.request.content)]
+    assert ids_ack == ["ev-p1", "ev-p2"]
+
+    # Mesmo evento de novo pelo polling: não grava de novo, mas o ack segue.
+    oa_mock.get(f"{OA}/v1/events:polling").respond(200, json=[_evento_json("ev-p1")])
+    segundo = await pedidos.consultar_polling(app.state.db.sessionmaker, app.state.http, vinculo_id)
+    pedido_calls = [c for c in oa_mock.calls if c.request.url.path == "/v1/orders/ord-1"]
+    assert segundo == 0
+    assert len(pedido_calls) == 2  # uma busca por evento novo (ev-p1 e ev-p2); o repetido não busca
+
+
+async def test_polling_vazio_204_nao_faz_ack(erp_client, seed, oa_mock):
+    from app.services import pedidos
+
+    await _vinculo(erp_client, seed)
+    app = erp_client._transport.app
+    oa_mock.get(f"{OA}/v1/events:polling").respond(204)
+    ack = oa_mock.post(f"{OA}/v1/events/acknowledgment").respond(204)
+
+    vinculo_id = await _vinculo_id(app, seed)
+    await pedidos.consultar_polling(app.state.db.sessionmaker, app.state.http, vinculo_id)
+
+    assert not ack.called
