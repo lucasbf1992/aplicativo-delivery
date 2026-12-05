@@ -217,7 +217,7 @@ async def notificar_cardapio(
         vinculo, integracao = carregado
         cliente = _cliente(http, sessionmaker, vinculo, integracao)
         try:
-            await cliente.menu_atualizado()
+            await cliente.menu_atualizado(merchant_id)
         except OAErro as e:
             await _registrar(
                 sessionmaker, vid, menu_status=FALHOU, menu_erro=str(e), menu_em=agora()

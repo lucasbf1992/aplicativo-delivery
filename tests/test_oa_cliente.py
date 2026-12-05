@@ -64,7 +64,7 @@ async def test_401_renova_uma_vez_e_repete_a_chamada():
             side_effect=[httpx.Response(401), httpx.Response(204)]
         )
         async with httpx.AsyncClient() as http:
-            await _cliente(http).menu_atualizado()
+            await _cliente(http).menu_atualizado("loja-1")
 
     assert rota_token.call_count == 2
     assert rota_menu.call_count == 2
@@ -77,7 +77,7 @@ async def test_401_persistente_vira_erro_sem_laco():
         mock.post(f"{BASE}/v1/menuUpdated").respond(401, text="nope")
         async with httpx.AsyncClient() as http:
             with pytest.raises(OAErro) as erro:
-                await _cliente(http).menu_atualizado()
+                await _cliente(http).menu_atualizado("loja-1")
 
     assert erro.value.status == 401
     assert rota_token.call_count == 2
@@ -98,7 +98,7 @@ async def test_timeout_e_conexao_viram_oaerro_sem_status():
         mock.post(f"{BASE}/oauth/token").mock(side_effect=httpx.ConnectTimeout("demorou"))
         async with httpx.AsyncClient() as http:
             with pytest.raises(OAErro) as erro:
-                await _cliente(http).menu_atualizado()
+                await _cliente(http).menu_atualizado("loja-1")
 
     assert erro.value.status is None
 
@@ -114,7 +114,7 @@ async def test_chamadas_levam_timeout_explicito():
         mock.post(f"{BASE}/oauth/token").mock(side_effect=lambda r: _token("t"))
         mock.post(f"{BASE}/v1/menuUpdated").mock(side_effect=responder)
         async with httpx.AsyncClient() as http:
-            await _cliente(http).menu_atualizado()
+            await _cliente(http).menu_atualizado("loja-1")
 
     timeout = capturados[0].extensions["timeout"]
     assert timeout["connect"] == 5.0 and timeout["read"] == 10.0
@@ -125,9 +125,10 @@ async def test_menu_atualizado_manda_corpo_vazio():
         mock.post(f"{BASE}/oauth/token").mock(side_effect=lambda r: _token("t"))
         rota = mock.post(f"{BASE}/v1/menuUpdated").respond(204)
         async with httpx.AsyncClient() as http:
-            await _cliente(http).menu_atualizado()
+            await _cliente(http).menu_atualizado("loja-1")
 
     assert rota.calls.last.request.content == b""
+    assert rota.calls.last.request.url.params["merchantId"] == "loja-1"
 
 
 async def test_onboarding_le_orderingappmerchantid_da_resposta():

@@ -121,9 +121,17 @@ class ClienteOA:
             return None
         return od.MerchantAPIInfo.model_validate(resposta.json())
 
-    async def menu_atualizado(self) -> None:
-        """POST /v1/menuUpdated com corpo vazio: a OA relê GET /v1/merchant."""
-        resposta = await self._autenticado("POST", "/v1/menuUpdated", content=b"")
+    async def menu_atualizado(self, merchant_id: str) -> None:
+        """POST /v1/menuUpdated?merchantId=...: a OA relê GET /v1/merchant dessa loja.
+
+        O id vai sempre: com mais de uma loja na OA, sem ele a OA responde 400 (decisão D2).
+        """
+        resposta = await self._autenticado(
+            "POST",
+            "/v1/menuUpdated",
+            params={"merchantId": merchant_id},
+            content=b"",
+        )
         _garantir_ok(resposta)
 
     async def status(self, merchant_id: str) -> od.MerchantStatus:
