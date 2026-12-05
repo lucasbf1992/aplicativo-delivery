@@ -97,3 +97,47 @@ async def test_merchant_desconhecido_recebe_401(erp_client, oa_mock):
     resposta = await erp_client.post("/v1/newEvent", content=corpo, headers=cabecalhos)
 
     assert resposta.status_code == 401
+
+
+async def test_listar_e_ler_pedido_recebido(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento("ev-9")
+    await erp_client.post(
+        "/v1/newEvent", content=corpo, headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]}
+    )
+
+    lista = await erp_client.get("/erp/orders")
+    detalhe = await erp_client.get("/erp/orders/ord-1")
+    ausente = await erp_client.get("/erp/orders/nao-existe")
+
+    assert lista.status_code == 200 and [p["id"] for p in lista.json()] == ["ord-1"]
+    assert detalhe.json()["dados"] == {"id": "ord-1", "displayId": "1"}
+    assert ausente.status_code == 404
+
+
+async def test_acao_no_pedido_vai_para_a_oa(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento("ev-10")
+    await erp_client.post(
+        "/v1/newEvent", content=corpo, headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]}
+    )
+    rota = oa_mock.post(f"{OA}/v1/orders/ord-1/confirm").respond(202)
+
+    resposta = await erp_client.post("/erp/orders/ord-1/confirm")
+
+    assert resposta.status_code == 204
+    assert rota.called
+
+
+async def test_oa_recusa_acao_e_erp_mostra_o_motivo(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento("ev-11")
+    await erp_client.post(
+        "/v1/newEvent", content=corpo, headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]}
+    )
+    oa_mock.post(f"{OA}/v1/orders/ord-1/dispatch").respond(422, text="ação não permitida")
+
+    resposta = await erp_client.post("/erp/orders/ord-1/dispatch")
+
+    assert resposta.status_code == 422
+    assert "ação não permitida" in resposta.json()["detail"]

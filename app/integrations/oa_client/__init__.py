@@ -140,6 +140,14 @@ class ClienteOA:
         _garantir_ok(resposta)
         return resposta.json()
 
+    async def acao_pedido(self, order_id: str, acao: str) -> None:
+        """POST /v1/orders/{orderId}/{acao} (confirm, preparing, readyForPickup, dispatch...).
+
+        Recusa da OA (4xx/5xx) vira OAErro com o texto da OA.
+        """
+        resposta = await self._autenticado("POST", f"/v1/orders/{order_id}/{acao}")
+        _garantir_ok(resposta)
+
     async def status(self, merchant_id: str) -> od.MerchantStatus:
         """GET /v1/merchantStatus?merchantId=..."""
         resposta = await self._autenticado(
