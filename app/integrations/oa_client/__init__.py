@@ -134,6 +134,12 @@ class ClienteOA:
         )
         _garantir_ok(resposta)
 
+    async def pedido(self, order_id: str) -> dict:
+        """GET /v1/orders/{orderId}: pedido completo, como a OA devolveu."""
+        resposta = await self._autenticado("GET", f"/v1/orders/{order_id}")
+        _garantir_ok(resposta)
+        return resposta.json()
+
     async def status(self, merchant_id: str) -> od.MerchantStatus:
         """GET /v1/merchantStatus?merchantId=..."""
         resposta = await self._autenticado(

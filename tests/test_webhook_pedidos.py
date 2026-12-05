@@ -1,0 +1,99 @@
+"""Webhook POST /v1/newEvent do ERP: assinatura HMAC, dedupe por eventId e busca do pedido."""
+
+import json
+from pathlib import Path
+
+import pytest
+import respx
+
+from app.core.security import sign_body
+
+SEED = Path(__file__).resolve().parent.parent / "seed" / "restaurante_exemplo.json"
+OA = "http://oa-teste"
+SEGREDO = "segredo-teste-webhook"
+
+
+@pytest.fixture
+def seed() -> dict:
+    return json.loads(SEED.read_text(encoding="utf-8"))
+
+
+async def _vinculo(client, seed: dict) -> None:
+    await client.post("/erp/merchants/import", json=seed)
+    integracao = await client.post(
+        "/erp/integrations", json={"nome": "OA", "base_url": OA, "app_id": "app-1"}
+    )
+    await client.post(
+        f"/erp/merchants/{seed['id']}/integrations",
+        json={
+            "integration_id": integracao.json()["id"],
+            "client_id": "cli-1",
+            "client_secret": SEGREDO,
+        },
+    )
+
+
+def _evento(event_id: str = "ev-1") -> bytes:
+    return json.dumps(
+        {
+            "eventId": event_id,
+            "eventType": "CREATED",
+            "orderId": "ord-1",
+            "orderURL": f"{OA}/v1/orders/ord-1",
+            "createdAt": "2026-12-05T13:00:00Z",
+        }
+    ).encode()
+
+
+def _cabecalhos(corpo: bytes, assinatura: str | None = None) -> dict:
+    return {
+        "X-App-Id": "app-1",
+        "X-App-MerchantId": "",  # preenchido em cada teste
+        "X-App-Signature": assinatura or sign_body(corpo, SEGREDO),
+        "Content-Type": "application/json",
+    }
+
+
+@pytest.fixture
+def oa_mock():
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(f"{OA}/oauth/token").respond(
+            200, json={"access_token": "tok", "expires_in": 3600, "token_type": "bearer"}
+        )
+        mock.put(url__startswith=f"{OA}/v1/merchantOnboarding").respond(204)
+        mock.post(url__startswith=f"{OA}/v1/menuUpdated").respond(204)
+        mock.get(f"{OA}/v1/orders/ord-1").respond(200, json={"id": "ord-1", "displayId": "1"})
+        yield mock
+
+
+async def test_evento_assinado_grava_uma_vez_e_busca_o_pedido(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento()
+    cabecalhos = _cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]}
+
+    primeiro = await erp_client.post("/v1/newEvent", content=corpo, headers=cabecalhos)
+    repetido = await erp_client.post("/v1/newEvent", content=corpo, headers=cabecalhos)
+
+    assert primeiro.status_code == 200 and repetido.status_code == 200
+    pedido_calls = [c for c in oa_mock.calls if c.request.url.path == "/v1/orders/ord-1"]
+    assert len(pedido_calls) == 1
+
+
+async def test_assinatura_errada_recebe_401_e_nada_e_gravado(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento("ev-2")
+    cabecalhos = _cabecalhos(corpo, assinatura="00") | {"X-App-MerchantId": seed["id"]}
+
+    resposta = await erp_client.post("/v1/newEvent", content=corpo, headers=cabecalhos)
+
+    assert resposta.status_code == 401
+    assert not [c for c in oa_mock.calls if c.request.url.path == "/v1/orders/ord-1"]
+
+
+async def test_merchant_desconhecido_recebe_401(erp_client, oa_mock):
+    corpo = _evento("ev-3")
+    cabecalhos = _cabecalhos(corpo) | {"X-App-MerchantId": "nao-existe"}
+
+    resposta = await erp_client.post("/v1/newEvent", content=corpo, headers=cabecalhos)
+
+    assert resposta.status_code == 401
