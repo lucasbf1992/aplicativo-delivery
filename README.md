@@ -127,6 +127,24 @@ desvincular, refazer onboarding, avisar cardápio, status). O `client_secret` nu
 
 Sem fila: falhas de aviso não são reenviadas sozinhas (fica para a Fase 4/5, junto com o worker).
 
+## Rodar ERP + OA real (pedido de ponta a ponta)
+
+Usa a Ordering Application (https://github.com/lucasbf1992/order-application-open-delivery) em vez do simulador. Portas: ERP 8001, OA 8101 (não use 8000 nem 8100 se elas estiverem em uso).
+
+1. OA, em outra pasta (clone da OA): `uv sync` e, na pasta da OA,
+   `OA_PORT=8101 OA_PUBLIC_BASE_URL=http://127.0.0.1:8101 OA_WEBHOOK_URL=http://127.0.0.1:8001/v1/newEvent uv run python -m app`.
+   A credencial padrão da OA (`hub-local` / `hub-local-secret`) aceita só chamadas desta máquina.
+2. ERP: `ERP_PUBLIC_BASE_URL=http://127.0.0.1:8001 uv run uvicorn app.main:app --port 8001`
+   (com `ERP_POLLING_INTERVAL_SECONDS=3` o polling é mais rápido nos testes).
+3. Cadastre a OA, importe o seed e vincule o merchant (o onboarding é automático):
+   - `POST /erp/integrations` com `{"nome":"OA local","base_url":"http://127.0.0.1:8101","app_id":"<app_id da OA>","polling_ativo":true}`;
+   - `POST /erp/merchants/{id}/integrations` com `{"integration_id":"...","client_id":"hub-local","client_secret":"hub-local-secret"}`.
+   O `app_id` da OA fica na tabela `app_config` do banco dela (chave `app_id`).
+4. Na pasta da OA: `OA_PORT=8101 MERCHANT=<id> make pedido` cria um pedido. Ele chega ao ERP por webhook (`POST /v1/newEvent`) ou por polling, sem duplicar.
+5. Ações pelo ERP: `POST /erp/orders/{id}/confirm`, `readyForPickup`, `dispatch`, `delivered` (e `preparing`, `pickedUp`). Se a OA recusar, o ERP responde 422 com o motivo dela. Na OA, `OA_PORT=8101 PEDIDO=<id> make concluir` gera o CONCLUDED.
+
+Não coberto ainda: cancelamento, `validateCode`, `tracking` e reenvio automático de ações com falha.
+
 ## Migrações
 
 ```bash
