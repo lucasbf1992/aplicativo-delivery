@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.integrations.oa_client import ClienteOA, OAErro
@@ -240,3 +241,28 @@ async def validar_codigo(
 
 
 __all__ = ["AcaoRecusada", "TransicaoInvalida", "enviar", "executar", "validar_codigo"]
+
+
+async def reenviar_pendentes(sessionmaker: async_sessionmaker, http: httpx.AsyncClient) -> int:
+    """Reenvia as ações PENDENTE cuja hora de nova tentativa chegou. Devolve quantas tentou.
+
+    Uma ação que falha de novo espera mais (backoff) e, ao acabar as tentativas, fica ESGOTADA.
+    Erro de uma ação não impede as outras."""
+    agora = _agora()
+    async with sessionmaker() as session:
+        pendentes = (
+            await session.execute(
+                select(AcaoPedidoRow.id, AcaoPedidoRow.pedido_id, AcaoPedidoRow.acao).where(
+                    AcaoPedidoRow.estado == "PENDENTE",
+                    AcaoPedidoRow.proxima_tentativa <= agora,
+                )
+            )
+        ).all()
+    for linha_id, pedido_id, acao in pendentes:
+        try:
+            await enviar(sessionmaker, http, linha_id, pedido_id, acao)
+        except AcaoRecusada:
+            pass  # recusada pela OA: já registrada como RECUSADA, não se repete
+        except Exception:
+            log.exception("falha ao reenviar a ação %s do pedido %s", acao, pedido_id)
+    return len(pendentes)

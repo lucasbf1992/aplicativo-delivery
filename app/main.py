@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 
 import httpx
@@ -11,18 +12,18 @@ from app.api.erp import router as erp_router
 from app.api.opendelivery import router as opendelivery_router
 from app.core.config import Settings, get_settings
 from app.core.database import Database
-from app.services import pedidos
+from app.services import acoes, pedidos
 
 log = logging.getLogger(__name__)
 
 
-async def _polling_periodico(app: FastAPI, intervalo: int) -> None:
+async def _laco(app: FastAPI, intervalo: int, tarefa: Callable[..., Awaitable[object]]) -> None:
+    """Roda `tarefa` a cada `intervalo` segundos. Erro é registrado e o laço segue."""
     while True:
         try:
-            await pedidos.ciclo_polling(app.state.db.sessionmaker, app.state.http)
+            await tarefa(app.state.db.sessionmaker, app.state.http)
         except Exception:
-            # Erro fora de um vínculo (ex.: banco indisponível): registra e tenta no próximo ciclo.
-            log.exception("falha no ciclo de polling; tentando de novo no próximo")
+            log.exception("falha em tarefa de segundo plano; tentando de novo no próximo ciclo")
         await asyncio.sleep(intervalo)
 
 
@@ -35,11 +36,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = Database(settings.database_url, settings.sql_echo)
         # Cliente HTTP compartilhado para chamar a OA; testes podem trocá-lo por um roteado.
         app.state.http = httpx.AsyncClient()
-        tarefa = None
+        tarefas = []
         if settings.polling_enabled:
-            tarefa = asyncio.create_task(_polling_periodico(app, settings.polling_interval_seconds))
+            tarefas.append(
+                asyncio.create_task(
+                    _laco(app, settings.polling_interval_seconds, pedidos.ciclo_polling)
+                )
+            )
+            tarefas.append(
+                asyncio.create_task(
+                    _laco(app, settings.reenvio_intervalo_seconds, acoes.reenviar_pendentes)
+                )
+            )
         yield
-        if tarefa is not None:
+        for tarefa in tarefas:
             tarefa.cancel()
             with suppress(asyncio.CancelledError):
                 await tarefa

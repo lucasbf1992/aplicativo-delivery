@@ -17,8 +17,10 @@ class Settings(BaseSettings):
     # (GET /v1/merchant e webhook /v1/newEvent).
     public_base_url: str = "http://localhost:8000"
 
+    # Liga os workers em segundo plano: polling de pedidos e reenvio de ações com falha.
     polling_enabled: bool = True
     polling_interval_seconds: int = 30
+    reenvio_intervalo_seconds: int = 15
 
 
 @lru_cache
