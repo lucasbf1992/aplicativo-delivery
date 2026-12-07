@@ -1,3 +1,4 @@
+import hmac
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -32,3 +33,25 @@ async def merchant_pela_chave(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return merchant_id
+
+
+def exigir_admin(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """Protege o /erp: `Authorization: Bearer <ERP_ADMIN_TOKEN>`. Sem token configurado, recusa."""
+    esperado = request.app.state.settings.admin_token
+    if not esperado:
+        raise HTTPException(
+            status_code=503,
+            detail="ERP_ADMIN_TOKEN não configurado: o /erp fica indisponível até configurar",
+        )
+    enviado = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        enviado = authorization[7:].strip()
+    if not hmac.compare_digest(enviado.encode(), esperado.encode()):
+        raise HTTPException(
+            status_code=401,
+            detail="token de administrador ausente ou inválido",
+            headers={"WWW-Authenticate": "Bearer"},
+        )

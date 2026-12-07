@@ -15,6 +15,7 @@ from app.core.database import Base
 from app.main import create_app
 from mock_oa.config import MockSettings
 from mock_oa.main import create_mock_app
+from tests.conftest import TOKEN_ADMIN, _token_nas_rotas_erp
 
 SEED = Path(__file__).resolve().parent.parent / "seed" / "restaurante_exemplo.json"
 
@@ -34,6 +35,7 @@ async def ambiente(tmp_path):
             database_url=f"sqlite+aiosqlite:///{tmp_path}/erp.db",
             polling_enabled=False,
             public_base_url="http://erp",
+            admin_token=TOKEN_ADMIN,
         )
     )
     oa = create_mock_app(MockSettings(database_url=f"sqlite+aiosqlite:///{tmp_path}/oa.db"))
@@ -50,7 +52,11 @@ async def ambiente(tmp_path):
         oa.state.http = http
         oa2.state.http = http
         clientes = SimpleNamespace(
-            erp=httpx.AsyncClient(transport=rotas["erp"], base_url="http://erp"),
+            erp=httpx.AsyncClient(
+                transport=rotas["erp"],
+                base_url="http://erp",
+                event_hooks={"request": [_token_nas_rotas_erp]},
+            ),
             oa=httpx.AsyncClient(transport=rotas["mock-oa"], base_url="http://mock-oa"),
             oa2=httpx.AsyncClient(transport=rotas["mock-oa-2"], base_url="http://mock-oa-2"),
         )

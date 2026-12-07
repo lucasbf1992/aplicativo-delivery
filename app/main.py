@@ -4,9 +4,10 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api import health
+from app.api.deps import exigir_admin
 from app.api.erp import eventos_router, integracoes_router, pedidos_router
 from app.api.erp import router as erp_router
 from app.api.opendelivery import router as opendelivery_router
@@ -78,10 +79,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_tags=TAGS_DOCUMENTACAO,
     )
     app.include_router(health.router)
-    app.include_router(erp_router)
-    app.include_router(integracoes_router)
-    app.include_router(pedidos_router)
-    app.include_router(eventos_router)
+    # /erp é a API de administração: exige o token de administrador. /v1 (OA) não muda.
+    protegido = [Depends(exigir_admin)]
+    app.include_router(erp_router, dependencies=protegido)
+    app.include_router(integracoes_router, dependencies=protegido)
+    app.include_router(pedidos_router, dependencies=protegido)
+    app.include_router(eventos_router, dependencies=protegido)
     app.include_router(opendelivery_router)
     return app
 

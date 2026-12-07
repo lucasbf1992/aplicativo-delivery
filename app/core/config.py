@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +22,19 @@ class Settings(BaseSettings):
     polling_enabled: bool = True
     polling_interval_seconds: int = 30
     reenvio_intervalo_seconds: int = 15
+
+    # Acesso à interface /admin (login de usuário e senha) e ao /erp (token de administrador).
+    # Sem essas variáveis, /admin e /erp recusam o acesso: não há usuário nem senha padrão.
+    # Hash da senha: `uv run python scripts/gerar_hash_admin.py`.
+    admin_usuario: str | None = Field(
+        default=None, validation_alias=AliasChoices("ADMIN_USUARIO", "admin_usuario")
+    )
+    admin_senha_hash: str | None = Field(
+        default=None, validation_alias=AliasChoices("ADMIN_SENHA_HASH", "admin_senha_hash")
+    )
+    admin_token: str | None = Field(
+        default=None, validation_alias=AliasChoices("ERP_ADMIN_TOKEN", "admin_token")
+    )
 
 
 @lru_cache
