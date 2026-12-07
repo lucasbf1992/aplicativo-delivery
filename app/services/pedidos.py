@@ -8,6 +8,7 @@ import logging
 from datetime import UTC, datetime
 
 import httpx
+from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -122,7 +123,7 @@ async def consultar_polling(
         return 0
     vinculo, integrado = carregado
     cliente = integracao._cliente(http, sessionmaker, vinculo, integrado)
-    eventos = await cliente.polling(vinculo.merchant_id)
+    eventos = _validos(await cliente.polling(vinculo.merchant_id), vinculo_id)
     novos = 0
     for evento in eventos:
         if await registrar_evento(sessionmaker, http, vinculo_id, evento, ORIGEM_POLLING):
@@ -133,6 +134,22 @@ async def consultar_polling(
         await cliente.confirmar_eventos(lote)
         await _marcar_ack(sessionmaker, [a.id for a in lote])
     return novos
+
+
+def _validos(brutos: list, vinculo_id: str) -> list[Event]:
+    """Evento que não valida é registrado no log e deixado de fora: não recebe ack, e a OA o
+    devolve de novo na próxima consulta. Os demais seguem normalmente."""
+    eventos = []
+    for bruto in brutos:
+        try:
+            eventos.append(Event.model_validate(bruto))
+        except ValidationError:
+            log.warning(
+                "evento inválido ignorado no polling do vínculo %s (eventId=%s)",
+                vinculo_id,
+                bruto.get("eventId") if isinstance(bruto, dict) else None,
+            )
+    return eventos
 
 
 async def ciclo_polling(sessionmaker: async_sessionmaker, http: httpx.AsyncClient) -> None:

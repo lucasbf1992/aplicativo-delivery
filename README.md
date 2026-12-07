@@ -139,7 +139,7 @@ Usa a Ordering Application (https://github.com/lucasbf1992/order-application-ope
 3. Cadastre a OA, importe o seed e vincule o merchant (o onboarding é automático):
    - `POST /erp/integrations` com `{"nome":"OA local","base_url":"http://127.0.0.1:8101","app_id":"<app_id da OA>","polling_ativo":true}`;
    - `POST /erp/merchants/{id}/integrations` com `{"integration_id":"...","client_id":"hub-local","client_secret":"hub-local-secret"}`.
-   O `app_id` da OA fica na tabela `app_config` do banco dela (chave `app_id`).
+   O `app_id` é o `X-App-Id` que o `make merchant` da OA mostra ao criar a loja.
 4. Na pasta da OA: `OA_PORT=8101 MERCHANT=<id> make pedido` cria um pedido. Ele chega ao ERP por webhook (`POST /v1/newEvent`) ou por polling, sem duplicar.
 5. Ações pelo ERP: `POST /erp/orders/{id}/confirm`, `readyForPickup`, `dispatch`, `delivered` (e `preparing`, `pickedUp`). Se a OA recusar, o ERP responde 422 com o motivo dela. Na OA, `OA_PORT=8101 PEDIDO=<id> make concluir` gera o CONCLUDED.
 

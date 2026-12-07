@@ -12,11 +12,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import httpx
-from pydantic import TypeAdapter
 
 from app.schemas.opendelivery import merchant as od
 from app.schemas.opendelivery.auth import HEADER_POLLING_MERCHANTS, TokenRequest, TokenResponse
-from app.schemas.opendelivery.event import Event
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 MARGEM_RENOVACAO = timedelta(seconds=60)
@@ -158,9 +156,12 @@ class ClienteOA:
         _garantir_ok(resposta)
         return resposta.json()
 
-    async def polling(self, merchant_id: str) -> list:
+    async def polling(self, merchant_id: str) -> list[dict]:
         """GET /v1/events:polling só para esta loja. Com uma credencial para várias lojas (hub),
-        sem o cabeçalho a OA devolve os eventos de todas, e a loja errada receberia o pedido."""
+        sem o cabeçalho a OA devolve os eventos de todas, e a loja errada receberia o pedido.
+
+        Devolve os itens crus: quem chama valida um a um, para que um evento ruim não derrube
+        os outros."""
         resposta = await self._autenticado(
             "GET",
             "/v1/events:polling",
@@ -169,7 +170,8 @@ class ClienteOA:
         _garantir_ok(resposta)
         if resposta.status_code == 204 or not resposta.content:
             return []
-        return TypeAdapter(list[Event]).validate_python(resposta.json())
+        itens = resposta.json()
+        return itens if isinstance(itens, list) else []
 
     async def confirmar_eventos(self, acks: list) -> None:
         """POST /v1/events/acknowledgment: lote de até 100 eventos já gravados no ERP."""

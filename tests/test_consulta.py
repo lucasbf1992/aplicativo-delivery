@@ -1,5 +1,7 @@
 """Consulta (Fase 6): filtros e paginação de pedidos, eventos por pedido, eventos pendentes."""
 
+import json
+
 import pytest
 
 from app.integrations.oa_client import OAErro
@@ -133,3 +135,44 @@ async def test_evento_com_ack_nao_e_pendente(erp_client, seed, oa_mock):
 async def test_evento_de_outro_vinculo_nao_aparece_no_pedido(erp_client, seed, oa_mock):
     await _duas_lojas(erp_client, seed, oa_mock)
     assert (await erp_client.get("/erp/orders/ord-2/events")).json()[0]["event_id"] == "ev-x2"
+
+
+async def test_evento_invalido_nao_trava_o_polling(erp_client, seed, oa_mock):
+    """Evento que não valida fica de fora, sem ack; o válido do lote é gravado e confirmado."""
+    await _vinculo(erp_client, seed)
+    app = erp_client._transport.app
+    vid = await _vinculo_id(app, seed)
+    ruim = {"eventId": "ev-ruim", "eventType": "CREATED"}  # faltam orderId e orderURL
+    oa_mock.get(f"{OA}/v1/events:polling").respond(200, json=[ruim, _evento_json("ev-bom")])
+    oa_mock.get(f"{OA}/v1/orders/ord-1").respond(
+        200, json=_pedido_json("ord-1", "DELIVERY", "CREATED", "2026-12-07T10:00:00Z")
+    )
+    ack = oa_mock.post(f"{OA}/v1/events/acknowledgment").respond(204)
+
+    novos = await pedidos.consultar_polling(app.state.db.sessionmaker, app.state.http, vid)
+
+    assert novos == 1
+    assert [e["event_id"] for e in (await erp_client.get("/erp/orders/ord-1/events")).json()] == [
+        "ev-bom"
+    ]
+    enviados = [item["id"] for lote in ack.calls for item in json.loads(lote.request.content)]
+    assert enviados == ["ev-bom"]
+
+
+async def test_recusa_da_oa_mostra_so_o_titulo(erp_client, seed, oa_mock):
+    await _vinculo(erp_client, seed)
+    corpo = _evento("ev-titulo")
+    await erp_client.post(
+        "/v1/newEvent",
+        content=corpo,
+        headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]},
+    )
+    oa_mock.post(f"{OA}/v1/orders/ord-1/confirm").respond(
+        422, json={"title": "Pedido em outro estado", "status": 422, "extra": "x"}
+    )
+
+    resposta = await erp_client.post("/erp/orders/ord-1/confirm")
+
+    detalhe = resposta.json()["detail"]
+    assert detalhe.endswith("Pedido em outro estado")
+    assert "{" not in detalhe and "status" not in detalhe
