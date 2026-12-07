@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import tabela, campo, botao, aviso %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<p><a href="/admin/restaurantes/{{ merchant_id }}">← Restaurante</a></p>
+<h1>{{ titulo }}</h1>
+{% if mensagem %}{{ aviso(mensagem, tipo) }}{% endif %}
+{% for e in erros %}{{ aviso(e) }}{% endfor %}
+
+{% call tabela(colunas + ["", ""]) %}
+  {% for obj in objetos %}
+  <tr>
+    {% for celula in linha(obj) %}<td>{{ celula }}</td>{% endfor %}
+    <td><a href="/admin/restaurantes/{{ merchant_id }}/cardapio/{{ colecao }}/{{ obj.id }}/editar">Editar</a></td>
+    <td>
+      <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/{{ colecao }}/{{ obj.id }}/apagar" style="display:inline">
+        {{ botao("Apagar", classe="perigo") }}
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ colunas|length + 2 }}">Nenhum item ainda.</td></tr>
+  {% endfor %}
+{% endcall %}
+
+<h2>{% if editando %}Editar{% else %}Novo{% endif %}</h2>
+{% set destino = ("/admin/restaurantes/" ~ merchant_id ~ "/cardapio/" ~ colecao ~ ("/" ~ editando ~ "/editar" if editando else "")) %}
+{% if colecao == "categories" and not doc.menus %}
+  {{ aviso("Crie um menu antes.") }}
+{% elif colecao == "itemOffers" and (not itens or not doc.categories) %}
+  {{ aviso("Precisa de itens e de uma categoria (com cardápio) antes.") }}
+{% else %}
+<form method="post" action="{{ destino }}" class="formulario">
+  {% for c in campos %}
+    {% set v = valores.get(c.nome, c.get("valor", "")) %}
+    {% if c.get("tipo") == "select" %}
+      <label class="campo"><span>{{ c.rotulo }}</span>
+        <select name="{{ c.nome }}">
+          {% for valor, rotulo in c.opcoes %}<option value="{{ valor }}" {% if valor == v %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select></label>
+    {% elif c.get("tipo") == "multi" %}
+      <label class="campo"><span>{{ c.rotulo }}</span>
+        <select name="{{ c.nome }}" multiple size="5">
+          {% for valor, rotulo in c.opcoes %}<option value="{{ valor }}" {% if valor in v %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select></label>
+    {% else %}
+      {{ campo(c.nome, c.rotulo, v, tipo=c.get("tipo", "text"), obrigatorio=c.get("obrigatorio", False)) }}
+    {% endif %}
+  {% endfor %}
+  {{ botao("Salvar") }}
+</form>
+{% endif %}
+
+{% if colecao == "optionGroups" %}
+<h2>Opções dos grupos</h2>
+{% for g in grupos %}
+  <h3>{{ g.name }}</h3>
+  <ul>
+  {% for o in g.options %}
+    <li>{{ (itens | selectattr("id", "equalto", o.itemId) | map(attribute="name") | first) or o.itemId }} — {{ "%.2f" | format(o.price.value) }}
+      <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/optionGroups/{{ g.id }}/opcoes/{{ o.id }}/apagar" style="display:inline">{{ botao("Apagar", classe="perigo") }}</form>
+    </li>
+  {% else %}<li>Nenhuma opção.</li>{% endfor %}
+  </ul>
+  {% if itens %}
+  <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/optionGroups/{{ g.id }}/opcoes" class="formulario">
+    <label class="campo"><span>Item</span><select name="item_id">{% for i in itens %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}</select></label>
+    {{ campo("preco", "Preço (ex.: 5.00)", obrigatorio=True) }}
+    {{ botao("Adicionar opção") }}
+  </form>
+  {% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}

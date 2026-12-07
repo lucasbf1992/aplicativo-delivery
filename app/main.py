@@ -15,7 +15,7 @@ from app.api.opendelivery import router as opendelivery_router
 from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.services import acoes, pedidos
-from app.web import restaurantes
+from app.web import cardapio, restaurantes
 from app.web import pedidos as pedidos_admin
 from app.web import rotas as rotas_admin
 from app.web.templating import DIR as DIR_WEB
@@ -97,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rotas_admin.protegido)
     app.include_router(pedidos_admin.router)
     app.include_router(restaurantes.router)
+    app.include_router(cardapio.router)
     app.mount("/admin/static", StaticFiles(directory=DIR_WEB / "static"), name="admin-static")
     rotas_admin.registrar_erros(app)
     return app
