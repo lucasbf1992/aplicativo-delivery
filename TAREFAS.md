@@ -45,34 +45,34 @@ As dependências estão entre colchetes.
 - [x] **T3.7** Testes com respx e e2e com mock OA [T3.3–T3.6]
 
 ## Fase 4: Entrada de pedidos
-- [ ] **T4.1** Models: `orders`, `order_items`, `order_payments`, `events` (`event_id` único) + migração
-- [ ] **T4.2** Mock OA: criar pedido de teste (`POST /mock/orders`), fila de eventos, `GET /v1/orders/{id}` [T3.3]
-- [ ] **T4.3** Mock OA: `GET /v1/events:polling` (204 quando vazio, `x-polling-merchants`) e `POST /v1/events/acknowledgment` [T4.2]
-- [ ] **T4.4** Mock OA: envio de webhook `newEvent` assinado com HMAC [T4.2]
-- [ ] **T4.5** Serviço de ingestão de eventos: dedupe por `eventId`, busca de detalhes do pedido, gravação [T4.1, T3.2]
-- [ ] **T4.6** `POST /v1/newEvent` no ERP: valida `X-App-Id`, `X-App-MerchantId`, `X-App-Signature` [T4.5]
-- [ ] **T4.7** Worker de polling: intervalo configurável, lotes de 100 merchants, ack em lotes de 100 após gravar [T4.5]
-- [ ] **T4.8** Testes e2e: pedido criado no mock chega ao ERP via webhook e via polling, sem duplicar [T4.3–T4.7]
+- [x] **T4.1** Models: `orders`, `order_items`, `order_payments`, `events` (`event_id` único) + migração
+- [-] **T4.2** Mock OA: criar pedido de teste (`POST /mock/orders`), fila de eventos, `GET /v1/orders/{id}` [T3.3] — substituído pela OA real (clone da OA, não o mock)
+- [-] **T4.3** Mock OA: `GET /v1/events:polling` (204 quando vazio, `x-polling-merchants`) e `POST /v1/events/acknowledgment` [T4.2] — substituído pela OA real (polling e ack contra a OA)
+- [-] **T4.4** Mock OA: envio de webhook `newEvent` assinado com HMAC [T4.2] — substituído pela OA real (webhook assinado enviado pela OA)
+- [x] **T4.5** Serviço de ingestão de eventos: dedupe por `eventId`, busca de detalhes do pedido, gravação [T4.1, T3.2]
+- [x] **T4.6** `POST /v1/newEvent` no ERP: valida `X-App-Id`, `X-App-MerchantId`, `X-App-Signature` [T4.5]
+- [x] **T4.7** Worker de polling: intervalo configurável, lotes de 100 merchants, ack em lotes de 100 após gravar [T4.5]
+- [x] **T4.8** Testes e2e: pedido criado no mock chega ao ERP via webhook e via polling, sem duplicar [T4.3–T4.7] — feito como roteiro + verificação contra a OA real (duas lojas), não como teste automatizado
 
 ## Fase 5: Ciclo de vida do pedido
 - [ ] **T5.1** Máquina de estados do pedido (transições válidas por tipo DELIVERY/TAKEOUT/INDOOR)
 - [ ] **T5.2** Model `order_actions` (log de chamadas à OA, tentativas, erro) [T4.1]
-- [ ] **T5.3** Ações ERP → OA: `confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered` respeitando as flags `send*` [T5.1, T5.2]
+- [~] **T5.3** Ações ERP → OA: `confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered` respeitando as flags `send*` [T5.1, T5.2] — confirm, preparing, readyForPickup, pickedUp, dispatch, delivered; falta checar flags send* e máquina de estados (T5.1)
 - [ ] **T5.4** `validateCode` e `tracking` [T5.3]
 - [ ] **T5.5** Cancelamento: `requestCancellation`, `acceptCancellation`, `denyCancellation` (iniciado por qualquer lado) [T5.3]
 - [ ] **T5.6** Endpoints no mock OA para todas as ações, gerando os eventos correspondentes [T4.2]
-- [ ] **T5.7** Rotas `/erp/orders/{id}/<ação>`; 422 de ação repetida tratado como idempotente [T5.3–T5.5]
+- [~] **T5.7** Rotas `/erp/orders/{id}/<ação>`; 422 de ação repetida tratado como idempotente [T5.3–T5.5] — rotas de ação prontas; falta idempotência 422 (T5.5)
 - [ ] **T5.8** Worker de reenvio de ações com falha (backoff) [T5.2]
 - [ ] **T5.9** Testes e2e: CREATED → CONCLUDED por tipo de pedido, e cancelamento pelos dois lados [T5.6–T5.8]
 
 ## Fase 6: Consulta
-- [ ] **T6.1** `GET /erp/orders` com filtros (merchant, status, tipo, período) e paginação
-- [ ] **T6.2** `GET /erp/orders/{id}` e `GET /erp/orders/{id}/events`
+- [~] **T6.1** `GET /erp/orders` com filtros (merchant, status, tipo, período) e paginação — GET /erp/orders sem filtros nem paginação
+- [~] **T6.2** `GET /erp/orders/{id}` e `GET /erp/orders/{id}/events` — GET /erp/orders/{id}; falta GET /erp/orders/{id}/events
 - [ ] **T6.3** `GET /erp/events` (filtro por pendentes de ack/processamento)
 - [ ] **T6.4** Revisão da documentação OpenAPI (`/docs`), tags e exemplos
 
-## Fase 7 (opcional): Logística
-- [ ] **T7.1** Definir escopo (ERP como cliente de LS? webhook `newLogisticEvent`?)
+## Fase 7 (opcional): Logística — CANCELADA (não haverá)
+- [-] **T7.1** Definir escopo (ERP como cliente de LS? webhook `newLogisticEvent`?)
 
 ## Fase 8: Interface de testes (`/admin`)
 
