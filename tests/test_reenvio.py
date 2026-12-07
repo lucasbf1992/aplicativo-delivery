@@ -135,3 +135,22 @@ def _resposta(status: int):
     import httpx
 
     return httpx.Response(status, json={"title": "t"} if status >= 400 else None)
+
+
+async def test_acao_substituida_antes_do_reenvio_nao_e_enviada(erp_client, seed, oa_mock):
+    await _pedido(erp_client, seed, lastEvent="CREATED")
+    rota = oa_mock.post(f"{OA}/v1/orders/ord-1/confirm").mock(side_effect=[_resposta(503)])
+    await erp_client.post("/erp/orders/ord-1/confirm")
+    antiga = await _linha(erp_client, "confirm")
+    assert antiga.estado == "PENDENTE"
+
+    # Ação manual chega depois de o reenvio ter escolhido a linha antiga, mas antes de enviá-la.
+    await acoes._encerrar_pendentes(_app(erp_client).state.db.sessionmaker, "ord-1")
+    app = _app(erp_client)
+    resultado = await acoes.enviar(
+        app.state.db.sessionmaker, app.state.http, antiga.id, "ord-1", "confirm"
+    )
+
+    assert resultado == "SUBSTITUIDA"
+    assert rota.call_count == 1
+    assert (await _linha(erp_client, "confirm")).estado == "SUBSTITUIDA"

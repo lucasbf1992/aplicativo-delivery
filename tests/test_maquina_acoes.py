@@ -144,3 +144,32 @@ def test_andamento_ignora_eventos_de_cancelamento():
 def test_negado_nao_bloqueia_as_acoes_seguintes():
     dados = {"lastEvent": "CANCELLED_DENIED", "type": "DELIVERY", "sendDelivered": True}
     assert maquina_pedido.verificar("dispatch", dados, "READY_FOR_PICKUP") is False
+
+
+def test_cancelamento_pendente_sobrevive_ao_avanco_da_loja():
+    tipos = ["CREATED", "CONFIRMED", "ORDER_CANCELLATION_REQUEST", "READY_FOR_PICKUP"]
+    cancelamento = maquina_pedido.cancelamento_de("READY_FOR_PICKUP", tipos)
+    assert cancelamento == "ORDER_CANCELLATION_REQUEST"
+    dados = {"lastEvent": "READY_FOR_PICKUP"}
+    for acao in ("acceptCancellation", "denyCancellation"):
+        assert maquina_pedido.verificar(acao, dados, "READY_FOR_PICKUP", cancelamento) is False
+
+
+def test_cancelamento_negado_nao_pode_ser_pedido_de_novo_depois_de_avancar():
+    tipos = ["CONFIRMED", "CANCELLED_DENIED", "READY_FOR_PICKUP"]
+    cancelamento = maquina_pedido.cancelamento_de("READY_FOR_PICKUP", tipos)
+    assert cancelamento == "CANCELLED_DENIED"
+    with pytest.raises(TransicaoInvalida, match="negado"):
+        maquina_pedido.verificar(
+            "requestCancellation",
+            {"lastEvent": "READY_FOR_PICKUP"},
+            "READY_FOR_PICKUP",
+            cancelamento,
+        )
+
+
+def test_sem_andamento_gravado_o_status_nao_vira_cancelamento():
+    assert (
+        maquina_pedido.andamento_de("ORDER_CANCELLATION_REQUEST", ["ORDER_CANCELLATION_REQUEST"])
+        is None
+    )

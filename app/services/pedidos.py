@@ -50,16 +50,36 @@ def aplicar_pedido(
     linha.criado_em = _data(dados.get("createdAt"))
 
 
+async def _tipos_gravados(session: AsyncSession, pedido_id: str) -> list[str]:
+    tipos = await session.scalars(
+        select(PedidoEventoRow.event_type)
+        .where(PedidoEventoRow.order_id == pedido_id)
+        .order_by(PedidoEventoRow.recebido_em)
+    )
+    return list(tipos.all())
+
+
 async def calcular_andamento(session: AsyncSession, pedido_id: str, dados: dict) -> str | None:
-    """Andamento do pedido, a partir do lastEvent e dos eventos já gravados (ver maquina_pedido)."""
-    tipos = (
-        await session.scalars(
-            select(PedidoEventoRow.event_type)
-            .where(PedidoEventoRow.order_id == pedido_id)
-            .order_by(PedidoEventoRow.recebido_em)
-        )
-    ).all()
-    return maquina_pedido.andamento_de(dados.get("lastEvent"), list(tipos))
+    """Andamento do pedido: lastEvent, andamento gravado e eventos (ver maquina_pedido)."""
+    linha = await session.get(PedidoRow, pedido_id)
+    return maquina_pedido.andamento_de(
+        dados.get("lastEvent"),
+        await _tipos_gravados(session, pedido_id),
+        linha.status if linha is not None else None,
+    )
+
+
+async def estado_atual(
+    sessionmaker: async_sessionmaker, pedido: PedidoRow
+) -> tuple[str | None, str | None]:
+    """(andamento, cancelamento) do pedido, com o andamento gravado e o histórico de agora."""
+    async with sessionmaker() as session:
+        tipos = await _tipos_gravados(session, pedido.id)
+    ultimo = pedido.dados.get("lastEvent")
+    return (
+        maquina_pedido.andamento_de(ultimo, tipos, pedido.status),
+        maquina_pedido.cancelamento_de(ultimo, tipos),
+    )
 
 
 async def registrar_evento(

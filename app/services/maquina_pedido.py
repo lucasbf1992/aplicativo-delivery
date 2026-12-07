@@ -39,17 +39,34 @@ CANCELAMENTO = frozenset(
 CANCELAMENTO_NEGADO = ("CANCELLED_DENIED", "CANCELLATION_REQUEST_DENIED")
 
 
-def andamento_de(ultimo: str | None, tipos: list[str]) -> str | None:
-    """Andamento do pedido. `ultimo` é o lastEvent atual; `tipos` são os eventos gravados, em ordem.
+def andamento_de(ultimo: str | None, tipos: list[str], anterior: str | None = None) -> str | None:
+    """Andamento do pedido. `ultimo` é o lastEvent atual; `tipos` são os eventos gravados, em
+    ordem; `anterior` é o andamento já gravado no pedido.
 
-    Se o último evento não é de cancelamento, ele é o andamento. Senão, vale o último evento de
-    andamento recebido (CANCELLED conta como andamento: é final)."""
+    Se o último evento não é de cancelamento, ele é o andamento. Senão, vale o `anterior`: o último
+    andamento que o ERP viu, inclusive os que ele pediu (esses não chegam como evento). Sem ele, o
+    último evento de andamento do histórico. CANCELLED conta como andamento: é final."""
     if ultimo and ultimo not in CANCELAMENTO:
         return ultimo
+    if anterior:
+        return anterior
     for tipo in reversed(tipos):
         if tipo not in CANCELAMENTO:
             return tipo
-    return ultimo
+    return None
+
+
+def cancelamento_de(ultimo: str | None, tipos: list[str]) -> str | None:
+    """Estado do cancelamento: o último evento de cancelamento, mesmo que o pedido tenha avançado.
+
+    O lastEvent da OA pode ser de andamento (READY_FOR_PICKUP, por exemplo) enquanto o pedido de
+    cancelamento ainda espera resposta. Por isso o histórico é que manda."""
+    if ultimo in CANCELAMENTO:
+        return ultimo
+    for tipo in reversed(tipos):
+        if tipo in CANCELAMENTO:
+            return tipo
+    return None
 
 
 def _pede(flag: str) -> Callable[[dict], bool]:
@@ -94,25 +111,34 @@ REGRAS: dict[str, Regra] = {
 ACOES_DE_CANCELAMENTO = ("requestCancellation", "acceptCancellation", "denyCancellation")
 
 
-def alcancado(acao: str, dados: dict, andamento: str | None) -> bool:
-    """O pedido já está no status que a ação produziria (o lastEvent ou o andamento)."""
+def alcancado(
+    acao: str, dados: dict, andamento: str | None, cancelamento: str | None = None
+) -> bool:
+    """O pedido já está no status que a ação produziria (lastEvent, andamento ou cancelamento)."""
     destino = REGRAS[acao].destino
-    return dados.get("lastEvent") == destino or andamento == destino
+    return dados.get("lastEvent") == destino or andamento == destino or cancelamento == destino
 
 
-def verificar(acao: str, dados: dict, andamento: str | None = None) -> bool:
+def verificar(
+    acao: str,
+    dados: dict,
+    andamento: str | None = None,
+    cancelamento: str | None = None,
+) -> bool:
     """Confere se a ação vale agora.
 
     Devolve True se o pedido já está no status que a ação produziria (repetição: idempotente, não
     chama a OA). Devolve False se a ação vale e deve ser enviada. Levanta TransicaoInvalida caso
-    contrário. `andamento` default: o próprio lastEvent, quando não é de cancelamento.
+    contrário. `andamento` e `cancelamento` default: derivados do próprio lastEvent (sem histórico).
     """
     if andamento is None:
         andamento = andamento_de(dados.get("lastEvent"), [])
-    if alcancado(acao, dados, andamento):
+    if cancelamento is None:
+        cancelamento = cancelamento_de(dados.get("lastEvent"), [])
+    if alcancado(acao, dados, andamento, cancelamento):
         return True
     if acao in ACOES_DE_CANCELAMENTO:
-        _verificar_cancelamento(acao, dados, andamento)
+        _verificar_cancelamento(acao, andamento, cancelamento)
         return False
     regra = REGRAS[acao]
     if andamento not in regra.origens:
@@ -122,17 +148,16 @@ def verificar(acao: str, dados: dict, andamento: str | None = None) -> bool:
     return False
 
 
-def _verificar_cancelamento(acao: str, dados: dict, andamento: str | None) -> None:
-    ultimo = dados.get("lastEvent")
+def _verificar_cancelamento(acao: str, andamento: str | None, cancelamento: str | None) -> None:
     if acao == "requestCancellation":
-        if ultimo in CANCELAMENTO_NEGADO:
+        if cancelamento in CANCELAMENTO_NEGADO:
             raise TransicaoInvalida("o cancelamento deste pedido já foi negado")
-        if ultimo == "ORDER_CANCELLATION_REQUEST":
+        if cancelamento == "ORDER_CANCELLATION_REQUEST":
             raise TransicaoInvalida("há um pedido de cancelamento do cliente aguardando resposta")
         if andamento not in ATIVOS:
             raise TransicaoInvalida(f"ação {acao} não permitida para o pedido em {andamento}")
         return
-    if ultimo != "ORDER_CANCELLATION_REQUEST":
+    if cancelamento != "ORDER_CANCELLATION_REQUEST":
         raise TransicaoInvalida("não há pedido de cancelamento aguardando esta resposta")
 
 

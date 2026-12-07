@@ -156,3 +156,41 @@ async def test_acao_manual_encerra_as_pendentes_do_pedido(erp_client, seed, oa_m
         ).all()
     assert [(linha.estado) for linha in linhas] == ["SUBSTITUIDA", "OK"]
     assert await acoes.reenviar_pendentes(app.state.db.sessionmaker, app.state.http) == 0
+
+
+NEGAR = {"reason": "Pedido já saiu", "code": "OUT_FOR_DELIVERY"}
+
+
+async def _app_pede_cancelamento(erp_client, seed, oa_mock) -> None:
+    """Cliente pede o cancelamento pelo app e a loja avança antes de responder (readyForPickup)."""
+    await _iniciar(erp_client, seed, oa_mock)
+    PEDIDO_OA["lastEvent"] = "ORDER_CANCELLATION_REQUEST"
+    await _webhook(erp_client, seed, "ev-app2", "ORDER_CANCELLATION_REQUEST")
+    oa_mock.post(f"{OA}/v1/orders/ord-1/readyForPickup").mock(
+        side_effect=_oa_passa_para("READY_FOR_PICKUP")
+    )
+    assert (await erp_client.post("/erp/orders/ord-1/readyForPickup")).status_code == 204
+    # O lastEvent já é de andamento, mas o cancelamento segue aguardando resposta.
+    assert (await erp_client.get("/erp/orders/ord-1")).json()["status"] == "READY_FOR_PICKUP"
+
+
+async def test_app_pede_loja_avanca_erp_nega_chega_a_concluido(erp_client, seed, oa_mock):
+    await _app_pede_cancelamento(erp_client, seed, oa_mock)
+    oa_mock.post(f"{OA}/v1/orders/ord-1/denyCancellation").mock(
+        side_effect=_oa_passa_para("CANCELLED_DENIED")
+    )
+    resposta = await erp_client.post("/erp/orders/ord-1/denyCancellation", json=NEGAR)
+    assert resposta.status_code == 204, resposta.text
+
+    assert await _filtro(erp_client, "READY_FOR_PICKUP") == ["ord-1"]
+    await _ate_concluido(erp_client, seed, oa_mock)
+    assert await _filtro(erp_client, "CONCLUDED") == ["ord-1"]
+
+
+async def test_app_pede_loja_avanca_erp_aceita_termina_cancelado(erp_client, seed, oa_mock):
+    await _app_pede_cancelamento(erp_client, seed, oa_mock)
+    oa_mock.post(f"{OA}/v1/orders/ord-1/acceptCancellation").mock(
+        side_effect=_oa_passa_para("CANCELLED")
+    )
+    assert (await erp_client.post("/erp/orders/ord-1/acceptCancellation")).status_code == 204
+    assert await _filtro(erp_client, "CANCELLED") == ["ord-1"]

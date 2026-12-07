@@ -90,9 +90,7 @@ def upgrade() -> None:
         if atual not in CANCELAMENTO_EVENTOS:
             andamento = atual
         else:
-            andamento = next(
-                (t for t in reversed(tipos) if t not in CANCELAMENTO_EVENTOS), atual
-            )
+            andamento = next((t for t in reversed(tipos) if t not in CANCELAMENTO_EVENTOS), None)
         conexao.execute(pedidos.update().where(pedidos.c.id == linha.id).values(status=andamento))
 
 

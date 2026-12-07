@@ -109,13 +109,17 @@ async def enviar(
     pedido_id: str,
     acao: str,
 ) -> str:
-    """Envia a ação à OA e atualiza o log. Devolve "OK", "IDEMPOTENTE", "PENDENTE" ou "ESGOTADA".
+    """Envia a ação à OA e atualiza o log. Devolve "OK", "IDEMPOTENTE", "PENDENTE", "ESGOTADA" ou
+    "SUBSTITUIDA" (a linha já não estava PENDENTE: não é enviada).
 
     Levanta AcaoRecusada quando a OA recusa (4xx); a linha do log fica RECUSADA.
     """
-    pedido = await _pedido(sessionmaker, pedido_id)
     async with sessionmaker() as session:
         linha = await session.get(AcaoPedidoRow, linha_id)
+    if linha.estado != "PENDENTE":
+        # Substituída por uma ação manual depois que o reenvio a escolheu: não manda de novo.
+        return "SUBSTITUIDA"
+    pedido = await _pedido(sessionmaker, pedido_id)
     cliente = await _cliente_do_pedido(sessionmaker, http, pedido)
     tentativas = linha.tentativas + 1
     try:
@@ -137,7 +141,8 @@ async def enviar(
         if acao != "tracking":
             await _atualizar_dados(sessionmaker, http, pedido_id)
             pedido = await _pedido(sessionmaker, pedido_id)
-            if maquina_pedido.alcancado(acao, pedido.dados, pedido.status):
+            andamento, cancelamento = await pedidos.estado_atual(sessionmaker, pedido)
+            if maquina_pedido.alcancado(acao, pedido.dados, andamento, cancelamento):
                 await _gravar(
                     sessionmaker,
                     linha_id,
@@ -226,9 +231,10 @@ async def executar(
     Devolve "OK", "IDEMPOTENTE", "PENDENTE" ou "ESGOTADA". Levanta TransicaoInvalida,
     AcaoRecusada ou NaoEncontrado."""
     pedido = await _pedido(sessionmaker, pedido_id)
+    andamento, cancelamento = await pedidos.estado_atual(sessionmaker, pedido)
     if acao == "tracking":
-        maquina_pedido.verificar_rastreio(pedido.dados, pedido.status)
-    elif maquina_pedido.verificar(acao, pedido.dados, pedido.status):
+        maquina_pedido.verificar_rastreio(pedido.dados, andamento)
+    elif maquina_pedido.verificar(acao, pedido.dados, andamento, cancelamento):
         return "IDEMPOTENTE"
     linha_id = await _registrar_pendente(sessionmaker, pedido_id, acao, corpo)
     return await enviar(sessionmaker, http, linha_id, pedido_id, acao)
