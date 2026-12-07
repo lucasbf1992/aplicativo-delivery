@@ -1,0 +1,17 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1d1d1f; }
+.topo { display: flex; gap: 1rem; align-items: center; padding: .6rem 1rem; background: #222; color: #fff; }
+.topo a { color: #fff; }
+.topo form { margin-left: auto; }
+main { padding: 1rem; max-width: 1100px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #ddd; padding: .4rem .5rem; text-align: left; font-size: .9rem; }
+.campo { display: block; margin: .6rem 0; }
+.campo input { display: block; min-width: 18rem; padding: .3rem; }
+.com-erro input { border-color: #b00020; }
+.erro, .aviso-erro { color: #b00020; }
+.aviso { padding: .5rem .8rem; border-radius: 4px; margin: .6rem 0; }
+.aviso-erro { background: #fde7ea; }
+.aviso-ok { background: #e6f4ea; color: #1e6b33; }
+button { padding: .35rem .8rem; cursor: pointer; }
+button.secundario { background: transparent; color: #fff; border: 1px solid #fff; }
+.filtros { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; }

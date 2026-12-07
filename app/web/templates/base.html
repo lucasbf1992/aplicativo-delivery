@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{% endblock %} · ERP (testes)</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+  <script src="/admin/static/htmx.min.js" defer></script>
+</head>
+<body>
+{% if logado %}
+<header class="topo">
+  <strong>ERP · testes</strong>
+  <nav>
+    <a href="/admin/pedidos">Pedidos</a>
+  </nav>
+  <form method="post" action="/admin/logout">
+    <button type="submit" class="secundario">Sair</button>
+  </form>
+</header>
+{% endif %}
+<main>
+  {% if erro %}
+    <div class="aviso aviso-erro" role="alert">{{ erro }}</div>
+  {% endif %}
+  {% if sucesso %}
+    <div class="aviso aviso-ok" role="status">{{ sucesso }}</div>
+  {% endif %}
+  {% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>

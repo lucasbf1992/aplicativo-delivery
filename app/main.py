@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api import health
 from app.api.deps import exigir_admin
@@ -14,6 +15,7 @@ from app.api.opendelivery import router as opendelivery_router
 from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.services import acoes, pedidos
+from app.web import rotas as rotas_admin
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +88,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(pedidos_router, dependencies=protegido)
     app.include_router(eventos_router, dependencies=protegido)
     app.include_router(opendelivery_router)
+    # Interface /admin: sessões em memória (um processo), arquivos estáticos (HTMX e CSS) locais.
+    app.state.sessoes = {}
+    app.include_router(rotas_admin.publico)
+    app.include_router(rotas_admin.protegido)
+    app.mount(
+        "/admin/static", StaticFiles(directory=rotas_admin.DIR / "static"), name="admin-static"
+    )
+    rotas_admin.registrar_erros(app)
     return app
 
 

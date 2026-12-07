@@ -1,0 +1,25 @@
+{# Componentes reutilizáveis. Sem regra de negócio: recebem o que mostrar. Tudo é escapado pelo Jinja. #}
+
+{% macro campo(nome, rotulo, valor="", tipo="text", erro=None, obrigatorio=False) -%}
+<label class="campo{% if erro %} com-erro{% endif %}">
+  <span>{{ rotulo }}{% if obrigatorio %} *{% endif %}</span>
+  <input name="{{ nome }}" type="{{ tipo }}" value="{{ valor }}" {% if obrigatorio %}required{% endif %}
+         {% if erro %}aria-invalid="true" aria-describedby="erro-{{ nome }}"{% endif %}>
+  {% if erro %}<small id="erro-{{ nome }}" class="erro">{{ erro }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro botao(texto, tipo="submit", classe="", extra=None) -%}
+<button type="{{ tipo }}" class="{{ classe }}" {% if extra %}{% for chave, valor in extra.items() %}{{ chave }}="{{ valor }}" {% endfor %}{% endif %}>{{ texto }}</button>
+{%- endmacro %}
+
+{% macro tabela(colunas) -%}
+<table>
+  <thead><tr>{% for coluna in colunas %}<th>{{ coluna }}</th>{% endfor %}</tr></thead>
+  <tbody>{{ caller() }}</tbody>
+</table>
+{%- endmacro %}
+
+{% macro aviso(texto, tipo="erro") -%}
+<div class="aviso aviso-{{ tipo }}" role="{{ 'alert' if tipo == 'erro' else 'status' }}">{{ texto }}</div>
+{%- endmacro %}

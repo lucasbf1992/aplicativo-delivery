@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Acesso não configurado{% endblock %}
+{% block conteudo %}
+<h1>Acesso ao /admin não configurado</h1>
+<p>Defina no <code>.env</code>: {{ faltando | join(", ") }}.</p>
+<p>Gere o hash da senha com <code>uv run python scripts/gerar_hash_admin.py</code>.</p>
+{% endblock %}
