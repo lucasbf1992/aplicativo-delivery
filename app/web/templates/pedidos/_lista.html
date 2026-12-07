@@ -3,7 +3,7 @@
 {% call tabela(["Pedido", "Status", "Tipo", "Restaurante", "Criado em"]) %}
   {% for pedido in itens %}
   <tr>
-    <td><a href="/admin/pedidos/{{ pedido.id }}">{{ pedido.dados.get("displayId", pedido.id[:8]) }}</a></td>
+    <td><a href="/admin/pedidos/{{ pedido.id|segmento }}">{{ pedido.dados.get("displayId", pedido.id[:8]) }}</a></td>
     <td>{{ pedido.status or "—" }}</td>
     <td>{{ pedido.tipo or "—" }}</td>
     <td>{{ nomes.get(pedido.merchant_id, pedido.merchant_id) }}</td>

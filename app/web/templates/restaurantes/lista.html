@@ -7,7 +7,7 @@
 {% call tabela(["Nome", "CNPJ", "Status", "Última atualização"]) %}
   {% for r in restaurantes %}
   <tr>
-    <td><a href="/admin/restaurantes/{{ r.id }}">{{ r.basic_info.get("name", r.id) }}</a></td>
+    <td><a href="/admin/restaurantes/{{ r.id|segmento }}">{{ r.basic_info.get("name", r.id) }}</a></td>
     <td>{{ r.basic_info.get("document", "—") }}</td>
     <td>{{ r.status }}</td>
     <td>{{ r.last_update.strftime("%d/%m %H:%M") }}</td>

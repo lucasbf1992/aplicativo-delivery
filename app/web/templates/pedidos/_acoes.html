@@ -4,7 +4,7 @@
   {% if disponiveis %}
     <p>Só aparecem as ações que a máquina de estados permite agora:</p>
     {% for acao in disponiveis %}
-      <button type="button" hx-post="/admin/pedidos/{{ pedido_id }}/acoes/{{ acao }}"
+      <button type="button" hx-post="/admin/pedidos/{{ pedido_id|segmento }}/acoes/{{ acao|segmento }}"
               hx-target="#acoes" hx-swap="outerHTML">{{ rotulos[acao] }}</button>
     {% endfor %}
   {% else %}

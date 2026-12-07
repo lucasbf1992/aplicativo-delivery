@@ -1,5 +1,7 @@
 """Leitura de formulários do /admin e tradução de erros de validação para texto de tela."""
 
+import math
+
 from fastapi import Request
 from pydantic import ValidationError
 
@@ -28,6 +30,29 @@ def mensagens(erro: Exception) -> list[str]:
             for item in erro.errors()
         ]
     return [str(erro)]
+
+
+def faltando(f: dict[str, str], *nomes: str) -> list[str]:
+    """Campos obrigatórios que não vieram ou vieram vazios."""
+    return [f"campo obrigatório ausente: {n}" for n in nomes if not f.get(n, "").strip()]
+
+
+def url_http(valor: str, rotulo: str) -> str:
+    """URL que vai para a OA ou para a tela: só http ou https (sem javascript:)."""
+    valor = valor.strip()
+    if valor and not valor.startswith(("http://", "https://")):
+        raise ValueError(f"{rotulo} precisa começar com http:// ou https://")
+    return valor
+
+
+def numero(valor: str, rotulo: str) -> float:
+    try:
+        numero_ = float(valor)
+    except ValueError:
+        raise ValueError(f"{rotulo} precisa ser um número") from None
+    if not math.isfinite(numero_):
+        raise ValueError(f"{rotulo} precisa ser um número finito")
+    return numero_
 
 
 def hora(valor: str) -> str:

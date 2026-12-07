@@ -5,12 +5,12 @@
 <p><a href="/admin/integracoes">← Integrações</a></p>
 <h1>{{ oa.nome }}</h1>
 {% for e in erros %}{{ aviso(e) }}{% endfor %}
-<form method="post" action="/admin/integracoes/{{ oa.id }}" class="formulario">
+<form method="post" action="/admin/integracoes/{{ oa.id|segmento }}" class="formulario">
   {{ campo("nome", "Nome", f.get("nome", oa.nome), obrigatorio=True) }}
   {{ campo("base_url", "URL base", f.get("base_url", oa.base_url), obrigatorio=True) }}
   {{ campo("app_id", "app_id", f.get("app_id", oa.app_id), obrigatorio=True) }}
   <label class="campo"><span><input type="checkbox" name="polling" {% if oa.polling_ativo %}checked{% endif %}> Polling ativo</span></label>
   {{ botao("Salvar") }}
 </form>
-<p><a href="/admin/integracoes/{{ oa.id }}/apagar">Apagar OA…</a></p>
+<p><a href="/admin/integracoes/{{ oa.id|segmento }}/apagar">Apagar OA…</a></p>
 {% endblock %}

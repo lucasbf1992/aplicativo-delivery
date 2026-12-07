@@ -17,6 +17,7 @@ from app.api.deps import get_session
 from app.services import catalogo
 from app.web import formularios
 from app.web.acesso import DEPENDENCIAS_PROTEGIDAS
+from app.web.restaurantes import _nao_achado
 from app.web.templating import pagina
 
 router = APIRouter(
@@ -57,6 +58,8 @@ def _tirar_refs(no: Any, id_: str) -> None:
 
 def _preco(texto: str) -> dict:
     valor = float(texto.replace(",", "."))
+    if valor < 0:
+        raise ValueError("preço não pode ser negativo")
     return {"value": valor, "originalValue": valor, "currency": "BRL"}
 
 
@@ -227,7 +230,7 @@ def _criar(colecao: str, f: dict, doc: dict) -> None:
             "unit": f["unidade"],
         }
         if f.get("imagem"):
-            item["image"] = {"URL": f["imagem"]}
+            item["image"] = {"URL": formularios.url_http(f["imagem"], "imagem")}
         doc.setdefault("items", []).append(item)
     elif colecao == "itemOffers":
         oferta = {
@@ -286,7 +289,7 @@ def _editar(colecao: str, f: dict, obj: dict) -> None:
         obj["description"] = f.get("descricao", "")
         obj["unit"] = f["unidade"]
         if f.get("imagem"):
-            obj["image"] = {"URL": f["imagem"]}
+            obj["image"] = {"URL": formularios.url_http(f["imagem"], "imagem")}
         else:
             obj.pop("image", None)
     elif colecao == "itemOffers":
@@ -433,20 +436,34 @@ async def _formulario(request: Request) -> dict:
     return f
 
 
+def _colecao_desconhecida(request: Request) -> Response:
+    return pagina(request, "erro.html", 404, erro="Coleção desconhecida.")
+
+
+async def _pagina(request, session, merchant_id: str, colecao: str, **kw) -> Response:
+    """Tela da coleção; restaurante inexistente vira 404 (e não 500)."""
+    try:
+        return await _pagina_colecao(request, session, merchant_id, colecao, **kw)
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
+
+
 @router.get("/{colecao}")
 async def lista(request: Request, merchant_id: str, colecao: str, session: Sessao) -> Response:
-    try:
-        return await _pagina_colecao(request, session, merchant_id, colecao)
-    except catalogo.NaoEncontrado:
-        return pagina(request, "erro.html", 404, erro=f"Restaurante {merchant_id} não existe.")
+    return await _pagina(request, session, merchant_id, colecao)
 
 
 @router.post("/{colecao}")
 async def criar(request: Request, merchant_id: str, colecao: str, session: Sessao) -> Response:
+    if colecao not in TITULOS:
+        return _colecao_desconhecida(request)
     f = await _formulario(request)
-    doc = (await catalogo.ler(session, merchant_id)).to_od()
+    try:
+        doc = (await catalogo.ler(session, merchant_id)).to_od()
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
     if faltando := _faltando(colecao, f, doc):
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -466,7 +483,7 @@ async def criar(request: Request, merchant_id: str, colecao: str, session: Sessa
         ValueError,
         KeyError,
     ) as erro:
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -479,19 +496,21 @@ async def criar(request: Request, merchant_id: str, colecao: str, session: Sessa
             else [f"campo obrigatório ausente: {erro.args[0]}"],
             status=422,
         )
-    return await _pagina_colecao(request, session, merchant_id, colecao, mensagem="Criado.")
+    return await _pagina(request, session, merchant_id, colecao, mensagem="Criado.")
 
 
 @router.get("/{colecao}/{objeto_id}/editar")
 async def editar_pagina(
     request: Request, merchant_id: str, colecao: str, objeto_id: str, session: Sessao
 ) -> Response:
-    doc = (await catalogo.ler(session, merchant_id)).to_od()
+    if colecao not in TITULOS:
+        return _colecao_desconhecida(request)
     try:
+        doc = (await catalogo.ler(session, merchant_id)).to_od()
         obj = _ache(doc.get(colecao, []), objeto_id)
     except catalogo.NaoEncontrado as erro:
         return pagina(request, "erro.html", 404, erro=str(erro))
-    return await _pagina_colecao(
+    return await _pagina(
         request, session, merchant_id, colecao, editando=objeto_id, valores=_valores(colecao, obj)
     )
 
@@ -500,10 +519,15 @@ async def editar_pagina(
 async def editar(
     request: Request, merchant_id: str, colecao: str, objeto_id: str, session: Sessao
 ) -> Response:
+    if colecao not in TITULOS:
+        return _colecao_desconhecida(request)
     f = await _formulario(request)
-    doc = (await catalogo.ler(session, merchant_id)).to_od()
+    try:
+        doc = (await catalogo.ler(session, merchant_id)).to_od()
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
     if faltando := _faltando(colecao, f, doc):
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -528,7 +552,7 @@ async def editar(
         ValueError,
         KeyError,
     ) as erro:
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -542,13 +566,16 @@ async def editar(
             else [f"campo obrigatório ausente: {erro.args[0]}"],
             status=422,
         )
-    return await _pagina_colecao(request, session, merchant_id, colecao, mensagem="Alterado.")
+    return await _pagina(request, session, merchant_id, colecao, mensagem="Alterado.")
 
 
 @router.post("/{colecao}/{objeto_id}/apagar")
 async def apagar(
     request: Request, merchant_id: str, colecao: str, objeto_id: str, session: Sessao
 ) -> Response:
+    if colecao not in TITULOS:
+        return _colecao_desconhecida(request)
+
     def mutacao(doc: dict) -> None:
         doc[colecao] = [o for o in doc.get(colecao, []) if o["id"] != objeto_id]
         _tirar_refs(doc, objeto_id)
@@ -556,7 +583,7 @@ async def apagar(
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
     except (ValidationError, catalogo.CatalogoInvalido, catalogo.NaoEncontrado) as erro:
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -566,7 +593,7 @@ async def apagar(
             erros=formularios.mensagens(erro),
             status=422,
         )
-    return await _pagina_colecao(request, session, merchant_id, colecao, mensagem="Apagado.")
+    return await _pagina(request, session, merchant_id, colecao, mensagem="Apagado.")
 
 
 @router.post("/optionGroups/{grupo_id}/opcoes")
@@ -597,7 +624,7 @@ async def criar_opcao(
         ValueError,
         KeyError,
     ) as erro:
-        return await _pagina_colecao(
+        return await _pagina(
             request,
             session,
             merchant_id,
@@ -609,9 +636,7 @@ async def criar_opcao(
             else [f"campo obrigatório ausente: {erro.args[0]}"],
             status=422,
         )
-    return await _pagina_colecao(
-        request, session, merchant_id, "optionGroups", mensagem="Opção criada."
-    )
+    return await _pagina(request, session, merchant_id, "optionGroups", mensagem="Opção criada.")
 
 
 @router.post("/optionGroups/{grupo_id}/opcoes/{opcao_id}/apagar")
@@ -624,17 +649,15 @@ async def apagar_opcao(
 
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
-    except catalogo.NaoEncontrado as erro:
-        return await _pagina_colecao(
+    except (catalogo.NaoEncontrado, ValidationError, catalogo.CatalogoInvalido) as erro:
+        return await _pagina(
             request,
             session,
             merchant_id,
             "optionGroups",
             mensagem="Não apaguei.",
             tipo="erro",
-            erros=[str(erro)],
+            erros=formularios.mensagens(erro),
             status=422,
         )
-    return await _pagina_colecao(
-        request, session, merchant_id, "optionGroups", mensagem="Opção apagada."
-    )
+    return await _pagina(request, session, merchant_id, "optionGroups", mensagem="Opção apagada.")

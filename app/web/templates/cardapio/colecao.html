@@ -2,7 +2,7 @@
 {% from "_componentes.html" import tabela, campo, botao, aviso %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block conteudo %}
-<p><a href="/admin/restaurantes/{{ merchant_id }}">← Restaurante</a></p>
+<p><a href="/admin/restaurantes/{{ merchant_id|segmento }}">← Restaurante</a></p>
 <h1>{{ titulo }}</h1>
 {% if mensagem %}{{ aviso(mensagem, tipo) }}{% endif %}
 {% for e in erros %}{{ aviso(e) }}{% endfor %}
@@ -11,9 +11,9 @@
   {% for obj in objetos %}
   <tr>
     {% for celula in linha(obj) %}<td>{{ celula }}</td>{% endfor %}
-    <td><a href="/admin/restaurantes/{{ merchant_id }}/cardapio/{{ colecao }}/{{ obj.id }}/editar">Editar</a></td>
+    <td><a href="/admin/restaurantes/{{ merchant_id|segmento }}/cardapio/{{ colecao|segmento }}/{{ obj.id|segmento }}/editar">Editar</a></td>
     <td>
-      <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/{{ colecao }}/{{ obj.id }}/apagar" style="display:inline">
+      <form method="post" action="/admin/restaurantes/{{ merchant_id|segmento }}/cardapio/{{ colecao|segmento }}/{{ obj.id|segmento }}/apagar" style="display:inline">
         {{ botao("Apagar", classe="perigo") }}
       </form>
     </td>
@@ -58,12 +58,12 @@
   <ul>
   {% for o in g.options %}
     <li>{{ (itens | selectattr("id", "equalto", o.itemId) | map(attribute="name") | first) or o.itemId }} — {{ "%.2f" | format(o.price.value) }}
-      <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/optionGroups/{{ g.id }}/opcoes/{{ o.id }}/apagar" style="display:inline">{{ botao("Apagar", classe="perigo") }}</form>
+      <form method="post" action="/admin/restaurantes/{{ merchant_id|segmento }}/cardapio/optionGroups/{{ g.id|segmento }}/opcoes/{{ o.id|segmento }}/apagar" style="display:inline">{{ botao("Apagar", classe="perigo") }}</form>
     </li>
   {% else %}<li>Nenhuma opção.</li>{% endfor %}
   </ul>
   {% if itens %}
-  <form method="post" action="/admin/restaurantes/{{ merchant_id }}/cardapio/optionGroups/{{ g.id }}/opcoes" class="formulario">
+  <form method="post" action="/admin/restaurantes/{{ merchant_id|segmento }}/cardapio/optionGroups/{{ g.id|segmento }}/opcoes" class="formulario">
     <label class="campo"><span>Item</span><select name="item_id">{% for i in itens %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}</select></label>
     {{ campo("preco", "Preço (ex.: 5.00)", obrigatorio=True) }}
     {{ botao("Adicionar opção") }}

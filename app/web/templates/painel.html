@@ -15,7 +15,7 @@
   <div class="cartao"><h2>Vínculos com erro</h2>
     {% if vinculos_com_erro %}
     <ul>{% for v in vinculos_com_erro %}
-      <li class="com-erro"><a href="/admin/restaurantes/{{ v.merchant_id }}">{{ v.merchant_id }}</a>:
+      <li class="com-erro"><a href="/admin/restaurantes/{{ v.merchant_id|segmento }}">{{ v.merchant_id|segmento }}</a>:
         onboarding {{ v.onboarding_status }}{% if v.onboarding_erro %} ({{ v.onboarding_erro }}){% endif %};
         cardápio {{ v.menu_status or "—" }}</li>
     {% endfor %}</ul>

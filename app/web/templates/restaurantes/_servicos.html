@@ -12,7 +12,7 @@
     <td>{{ horario.dayOfWeek | join(", ") if horario else "—" }}</td>
     <td>{{ (horario.timePeriods.startTime ~ " – " ~ horario.timePeriods.endTime) if horario else "—" }}</td>
     <td>
-      <form hx-post="/admin/restaurantes/{{ merchant_id }}/servicos/{{ s.id }}/apagar" hx-target="#aba" hx-swap="innerHTML" style="display:inline">
+      <form hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/servicos/{{ s.id|segmento }}/apagar" hx-target="#aba" hx-swap="innerHTML" style="display:inline">
         {{ botao("Apagar", classe="perigo") }}
       </form>
     </td>
@@ -24,7 +24,7 @@
 
 <h2>Novo serviço</h2>
 {% if menus %}
-<form hx-post="/admin/restaurantes/{{ merchant_id }}/servicos" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+<form hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/servicos" hx-target="#aba" hx-swap="innerHTML" class="formulario">
   <label class="campo"><span>Tipo</span><select name="tipo">{% for t in servico_opcoes %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
   <label class="campo"><span>Cardápio</span><select name="menu_id">{% for m in menus %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
   <label class="campo"><span>Status</span><select name="status">{% for s in status_opcoes %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></label>

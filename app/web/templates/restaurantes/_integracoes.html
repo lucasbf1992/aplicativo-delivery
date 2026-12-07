@@ -12,10 +12,10 @@
     <td>{{ v.menu_status or "—" }}{% if v.menu_erro %}<br><small class="erro">{{ v.menu_erro }}</small>{% endif %}</td>
     <td>{{ v.status_oa or "—" }}</td>
     <td>
-      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/onboarding" hx-target="#aba" hx-swap="innerHTML">Refazer onboarding</button>
-      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/cardapio" hx-target="#aba" hx-swap="innerHTML">Avisar cardápio</button>
-      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/status" hx-target="#aba" hx-swap="innerHTML">Ver status</button>
-      <button type="button" class="perigo" hx-get="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/apagar" hx-target="#aba" hx-swap="innerHTML">Desvincular</button>
+      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/vinculos/{{ v.id|segmento }}/onboarding" hx-target="#aba" hx-swap="innerHTML">Refazer onboarding</button>
+      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/vinculos/{{ v.id|segmento }}/cardapio" hx-target="#aba" hx-swap="innerHTML">Avisar cardápio</button>
+      <button type="button" hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/vinculos/{{ v.id|segmento }}/status" hx-target="#aba" hx-swap="innerHTML">Ver status</button>
+      <button type="button" class="perigo" hx-get="/admin/restaurantes/{{ merchant_id|segmento }}/vinculos/{{ v.id|segmento }}/apagar" hx-target="#aba" hx-swap="innerHTML">Desvincular</button>
     </td>
   </tr>
   {% else %}
@@ -25,7 +25,7 @@
 
 <h2>Vincular a uma OA</h2>
 {% if integracoes %}
-<form hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+<form hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/vinculos" hx-target="#aba" hx-swap="innerHTML" class="formulario">
   <label class="campo"><span>OA</span><select name="integration_id">{% for i in integracoes %}<option value="{{ i.id }}">{{ i.nome }}</option>{% endfor %}</select></label>
   {{ campo("client_id", "client_id (dado pela OA)", obrigatorio=True) }}
   {{ campo("client_secret", "client_secret (dado pela OA; não volta à tela)", tipo="password", obrigatorio=True) }}

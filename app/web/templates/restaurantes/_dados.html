@@ -3,7 +3,7 @@
 {% if mensagem %}{{ aviso(mensagem, tipo) }}{% endif %}
 {% for e in erros %}{{ aviso(e) }}{% endfor %}
 {% if chave %}{{ aviso("Chave de API: " ~ chave) }}{% endif %}
-<form hx-post="/admin/restaurantes/{{ merchant_id }}/dados" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+<form hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/dados" hx-target="#aba" hx-swap="innerHTML" class="formulario">
   {{ campo("nome", "Nome", bi.name, obrigatorio=True) }}
   {{ campo("descricao", "Descrição", bi.description) }}
   {{ campo("email", "E-mail", bi.contactEmails[0] if bi.contactEmails else "", tipo="email") }}
@@ -15,5 +15,5 @@
 </form>
 <h2>Chave de API</h2>
 <p>A chave em uso não aparece aqui: o sistema guarda só o hash. Trocar gera uma nova e invalida a anterior.</p>
-<button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/chave" hx-target="#aba" hx-swap="innerHTML">Gerar nova chave</button>
+<button type="button" hx-post="/admin/restaurantes/{{ merchant_id|segmento }}/chave" hx-target="#aba" hx-swap="innerHTML">Gerar nova chave</button>
 </div>

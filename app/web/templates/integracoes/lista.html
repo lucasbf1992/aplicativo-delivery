@@ -6,7 +6,7 @@
 {% for e in erros %}{{ aviso(e) }}{% endfor %}
 {% call tabela(["Nome", "URL", "app_id", "Polling"]) %}
   {% for i in integracoes %}
-  <tr><td><a href="/admin/integracoes/{{ i.id }}">{{ i.nome }}</a></td><td>{{ i.base_url }}</td><td>{{ i.app_id }}</td><td>{{ "sim" if i.polling_ativo else "não" }}</td></tr>
+  <tr><td><a href="/admin/integracoes/{{ i.id|segmento }}">{{ i.nome }}</a></td><td>{{ i.base_url }}</td><td>{{ i.app_id }}</td><td>{{ "sim" if i.polling_ativo else "não" }}</td></tr>
   {% else %}<tr><td colspan="4">Nenhuma OA cadastrada.</td></tr>{% endfor %}
 {% endcall %}
 <h2>Nova OA</h2>

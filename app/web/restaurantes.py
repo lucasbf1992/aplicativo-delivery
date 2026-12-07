@@ -66,12 +66,12 @@ def _basic_info(f: dict[str, str], categorias: list[str]) -> dict:
             "number": f["numero"],
             "postalCode": f["cep"],
             "complement": "",
-            "latitude": float(f.get("latitude") or -23.561414),
-            "longitude": float(f.get("longitude") or -46.655881),
+            "latitude": formularios.numero(f.get("latitude") or "-23.561414", "latitude"),
+            "longitude": formularios.numero(f.get("longitude") or "-46.655881", "longitude"),
         },
         "contactEmails": [f["email"]] if f.get("email") else [],
         "contactPhones": {"commercialNumber": f["telefone"]},
-        "logoImage": {"URL": f.get("logo") or LOGO_PADRAO},
+        "logoImage": {"URL": formularios.url_http(f.get("logo", ""), "logo") or LOGO_PADRAO},
     }
 
 
@@ -100,6 +100,7 @@ async def renderizar_aba(
     tipo: str = "ok",
     erros: list[str] | None = None,
     chave: str | None = None,
+    status: int = 200,
 ) -> Response:
     """Fragmento de uma aba. As ações de cada aba voltam a renderizar a própria aba."""
     contexto: dict = {
@@ -131,7 +132,19 @@ async def renderizar_aba(
                 (await session.scalars(select(IntegrationRow).order_by(IntegrationRow.nome))).all()
             ),
         )
-    return pagina(request, f"restaurantes/_{aba}.html", **contexto)
+    return pagina(request, f"restaurantes/_{aba}.html", status, **contexto)
+
+
+async def _recusado(
+    request: Request, session: AsyncSession, merchant_id: str, aba: str, erros: list[str]
+) -> Response:
+    """Aba volta com os erros do formulário (422). Restaurante inexistente vira 404."""
+    try:
+        return await renderizar_aba(
+            request, session, merchant_id, aba, "Não salvei.", "erro", erros, status=422
+        )
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
 
 
 def _nao_achado(request: Request, merchant_id: str) -> Response:
@@ -174,7 +187,13 @@ async def novo(request: Request, session: Sessao) -> Response:
         )
         doc = catalogo.documento_novo(corpo)
         chave = await catalogo.criar(session, doc)
-    except (ValidationError, catalogo.CatalogoInvalido, catalogo.Conflito, KeyError) as erro:
+    except (
+        ValidationError,
+        catalogo.CatalogoInvalido,
+        catalogo.Conflito,
+        KeyError,
+        ValueError,
+    ) as erro:
         erros = (
             formularios.mensagens(erro)
             if not isinstance(erro, KeyError)
@@ -269,6 +288,8 @@ async def aba(request: Request, merchant_id: str, aba: str, session: Sessao) -> 
 @router.post("/{merchant_id}/dados")
 async def salvar_dados(request: Request, merchant_id: str, session: Sessao) -> Response:
     f = await formularios.campos(request)
+    if erros := formularios.faltando(f, "nome", "telefone", "status"):
+        return await _recusado(request, session, merchant_id, "dados", erros)
 
     def mutacao(doc: dict) -> None:
         bi = doc["basicInfo"]
@@ -280,23 +301,20 @@ async def salvar_dados(request: Request, merchant_id: str, session: Sessao) -> R
 
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
-    except (ValidationError, catalogo.CatalogoInvalido, catalogo.NaoEncontrado) as erro:
-        return await renderizar_aba(
-            request,
-            session,
-            merchant_id,
-            "dados",
-            "Não salvei.",
-            "erro",
-            formularios.mensagens(erro),
-        )
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
+    except (ValidationError, catalogo.CatalogoInvalido) as erro:
+        return await _recusado(request, session, merchant_id, "dados", formularios.mensagens(erro))
     return await renderizar_aba(request, session, merchant_id, "dados", "Dados salvos.")
 
 
 @router.post("/{merchant_id}/chave")
 async def trocar_chave(request: Request, merchant_id: str, session: Sessao) -> Response:
     """Gera nova API key. A chave aparece só nesta resposta; o banco guarda o hash."""
-    chave = await catalogo.rotacionar_chave(session, merchant_id)
+    try:
+        chave = await catalogo.rotacionar_chave(session, merchant_id)
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
     return await renderizar_aba(
         request,
         session,
@@ -363,6 +381,8 @@ def _servico(f: dict[str, str], dias: list[str]) -> dict:
 async def criar_servico(request: Request, merchant_id: str, session: Sessao) -> Response:
     f = await formularios.campos(request)
     dias = await formularios.listas(request, "dias")
+    if erros := formularios.faltando(f, "tipo", "menu_id", "inicio", "fim"):
+        return await _recusado(request, session, merchant_id, "servicos", erros)
 
     def mutacao(doc: dict) -> None:
         doc.setdefault("services", []).append(_servico(f, dias))
@@ -376,6 +396,8 @@ async def trocar_horarios(
 ) -> Response:
     f = await formularios.campos(request)
     dias = await formularios.listas(request, "dias")
+    if erros := formularios.faltando(f, "inicio", "fim"):
+        return await _recusado(request, session, merchant_id, "servicos", erros)
 
     def mutacao(doc: dict) -> None:
         for servico in doc.get("services", []):
@@ -410,14 +432,10 @@ async def _acao_servicos(
 ) -> Response:
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
-    except (ValidationError, catalogo.CatalogoInvalido, catalogo.NaoEncontrado) as erro:
-        return await renderizar_aba(
-            request,
-            session,
-            merchant_id,
-            "servicos",
-            "Não salvei.",
-            "erro",
-            formularios.mensagens(erro),
+    except catalogo.NaoEncontrado:
+        return _nao_achado(request, merchant_id)
+    except (ValidationError, catalogo.CatalogoInvalido) as erro:
+        return await _recusado(
+            request, session, merchant_id, "servicos", formularios.mensagens(erro)
         )
     return await renderizar_aba(request, session, merchant_id, "servicos", sucesso)

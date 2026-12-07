@@ -4,5 +4,5 @@
 {% block conteudo %}
 <h1>Restaurante "{{ nome }}" criado</h1>
 {{ aviso("Chave de API (mostrada uma única vez; o sistema guarda só o hash). Copie agora: " ~ chave, "ok") }}
-<p><a href="/admin/restaurantes/{{ merchant_id }}">Abrir o restaurante</a></p>
+<p><a href="/admin/restaurantes/{{ merchant_id|segmento }}">Abrir o restaurante</a></p>
 {% endblock %}

@@ -1,6 +1,7 @@
 """Templates Jinja2 do /admin (autoescape ligado: dado vindo da OA é sempre escapado)."""
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Request
 from fastapi.responses import Response
@@ -8,6 +9,8 @@ from fastapi.templating import Jinja2Templates
 
 DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=DIR / "templates")
+# Id vindo de dados (JSON, OA) em URL: "/", "?" e "#" não podem quebrar o caminho.
+templates.env.filters["segmento"] = lambda valor: quote(str(valor), safe="")
 
 
 def pagina(

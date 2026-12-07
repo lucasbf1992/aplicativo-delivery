@@ -5,8 +5,8 @@
 <h1>Apagar "{{ nome }}"?</h1>
 {{ aviso("Apaga o restaurante, o cardápio, os serviços e os vínculos com as OAs. Não dá para desfazer.") }}
 {{ aviso("Junto apaga " ~ pedidos ~ " pedido(s) e " ~ eventos ~ " evento(s) dos vínculos.") if (pedidos or eventos) else "" }}
-<form method="post" action="/admin/restaurantes/{{ merchant_id }}/apagar" class="formulario">
+<form method="post" action="/admin/restaurantes/{{ merchant_id|segmento }}/apagar" class="formulario">
   {{ botao("Sim, apagar", classe="perigo") }}
-  <a href="/admin/restaurantes/{{ merchant_id }}">Cancelar</a>
+  <a href="/admin/restaurantes/{{ merchant_id|segmento }}">Cancelar</a>
 </form>
 {% endblock %}

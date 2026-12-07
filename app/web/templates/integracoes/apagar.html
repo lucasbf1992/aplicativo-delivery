@@ -5,7 +5,7 @@
 <h1>Apagar a OA "{{ oa.nome }}"?</h1>
 {{ aviso("Os " ~ vinculos ~ " vínculo(s) com restaurantes também são removidos no ERP. A OA em si não é alterada.") }}
 {{ aviso("Junto apaga " ~ pedidos ~ " pedido(s) e " ~ eventos ~ " evento(s).") if (pedidos or eventos) else "" }}
-<form method="post" action="/admin/integracoes/{{ oa.id }}/apagar" class="formulario">
-  {{ botao("Sim, apagar", classe="perigo") }} <a href="/admin/integracoes/{{ oa.id }}">Cancelar</a>
+<form method="post" action="/admin/integracoes/{{ oa.id|segmento }}/apagar" class="formulario">
+  {{ botao("Sim, apagar", classe="perigo") }} <a href="/admin/integracoes/{{ oa.id|segmento }}">Cancelar</a>
 </form>
 {% endblock %}
