@@ -66,6 +66,7 @@ def _pedido_api(linha: PedidoRow) -> dict:
     return {
         "id": linha.id,
         "vinculo_id": linha.vinculo_id,
+        "status": linha.status,
         "atualizado_em": integracao._iso(linha.atualizado_em),
         "dados": linha.dados,
     }

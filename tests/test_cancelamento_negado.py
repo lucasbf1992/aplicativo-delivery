@@ -94,6 +94,7 @@ async def test_cancelamento_pedido_pelo_erp_negado_pelo_app_chega_a_concluido(
 
     # O filtro mostra o andamento, não o evento de cancelamento.
     assert await _filtro(erp_client, "CONFIRMED") == ["ord-1"]
+    assert (await erp_client.get("/erp/orders/ord-1")).json()["status"] == "CONFIRMED"
     assert await _filtro(erp_client, "CANCELLATION_REQUEST_DENIED") == []
     # Não dá para pedir o cancelamento de novo depois de negado.
     recusado = await erp_client.post(
