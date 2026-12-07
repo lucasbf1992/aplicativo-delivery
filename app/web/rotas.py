@@ -63,6 +63,9 @@ def registrar_erros(app) -> None:
 
     @app.exception_handler(acesso.NaoLogado)
     async def _nao_logado(request: Request, exc: acesso.NaoLogado) -> Response:
+        # Atualização do HTMX: manda a página inteira ao login, sem pôr o login dentro da tabela.
+        if request.headers.get("HX-Request"):
+            return Response(status_code=204, headers={"HX-Redirect": "/admin/login"})
         return RedirectResponse("/admin/login", status_code=303)
 
     @app.exception_handler(acesso.AdminNaoConfigurado)

@@ -99,6 +99,9 @@ Uso só da equipe de testes, no navegador. Tudo em `/admin` exige login.
   A senha em texto não é guardada em lugar nenhum.
   O hash tem `$`: se você carregar o `.env` pelo shell (`source .env`), ponha o valor entre aspas
   simples, senão o shell expande os `$`. O próprio app lê o `.env` sem problema.
+- **Atrás de proxy com TLS:** a verificação de origem compara `scheme://Host`. Se o proxy não
+  repassar o `Host` e o esquema originais, todo POST do `/admin` responde 403 (falha fechada, não é
+  brecha). O cookie de sessão também não tem `Secure`; ponha o atributo no proxy se precisar.
 - **Sem configuração, o acesso não abre:** se faltar `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` ou
   `ERP_ADMIN_TOKEN`, `/admin` e `/erp` respondem 503 dizendo o que falta. Não há usuário ou senha padrão.
 - **Pedidos (`/admin/pedidos`):** lista com filtros de status, tipo e restaurante, atualizada a

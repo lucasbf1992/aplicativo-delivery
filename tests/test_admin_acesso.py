@@ -3,6 +3,8 @@
 Sem configuração, recusa com mensagem clara.
 """
 
+from datetime import UTC, datetime, timedelta
+
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
@@ -112,3 +114,27 @@ async def test_erp_sem_token_configurado_recusa_com_503(tmp_path):
         async with httpx.AsyncClient(transport=transport, base_url="http://erp") as client:
             resposta = await client.get("/erp/orders", headers={"Authorization": "Bearer qualquer"})
             assert resposta.status_code == 503 and "ERP_ADMIN_TOKEN" in resposta.text
+
+
+async def test_sessao_vencida_redireciona_e_e_removida(admin, erp_app):
+    token = admin.cookies.get("admin_sessao")
+    assert token in erp_app.state.sessoes
+    erp_app.state.sessoes[token] = datetime.now(UTC) - timedelta(seconds=1)
+    resposta = await admin.get("/admin", follow_redirects=False)
+    assert resposta.status_code == 303 and resposta.headers["location"] == "/admin/login"
+    assert token not in erp_app.state.sessoes
+
+
+async def test_login_limpa_sessoes_vencidas(admin, erp_app):
+    erp_app.state.sessoes["vencida-antiga"] = datetime.now(UTC) - timedelta(hours=1)
+    await _logar(admin)
+    assert "vencida-antiga" not in erp_app.state.sessoes
+
+
+async def test_atualizacao_htmx_sem_sessao_manda_o_navegador_ao_login(cliente_admin):
+    resposta = await cliente_admin.get(
+        "/admin/pedidos/tabela", headers={"HX-Request": "true"}, follow_redirects=False
+    )
+    assert resposta.status_code == 204
+    assert resposta.headers["HX-Redirect"] == "/admin/login"
+    assert resposta.content == b""

@@ -48,8 +48,12 @@ def conferir_login(settings: Settings, usuario: str, senha: str) -> bool:
 
 
 def abrir_sessao(request: Request) -> str:
+    sessoes = request.app.state.sessoes
+    agora = datetime.now(UTC)
+    for vencido in [t for t, expira in sessoes.items() if expira < agora]:
+        del sessoes[vencido]
     token = secrets.token_urlsafe(32)
-    request.app.state.sessoes[token] = datetime.now(UTC) + DURACAO
+    sessoes[token] = agora + DURACAO
     return token
 
 
