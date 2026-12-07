@@ -58,11 +58,6 @@ async def logout(request: Request) -> Response:
     return resposta
 
 
-@protegido.get("")
-async def inicio() -> RedirectResponse:
-    return RedirectResponse("/admin/pedidos", status_code=303)
-
-
 def registrar_erros(app) -> None:
     """Sem sessão: vai para o login. Sem configuração: mostra o que falta (503)."""
 

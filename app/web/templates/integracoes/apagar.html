@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import aviso, botao %}
+{% block titulo %}Apagar OA{% endblock %}
+{% block conteudo %}
+<h1>Apagar a OA "{{ oa.nome }}"?</h1>
+{{ aviso("Os vínculos dos restaurantes com esta OA também são removidos no ERP. A OA em si não é alterada.") }}
+<form method="post" action="/admin/integracoes/{{ oa.id }}/apagar" class="formulario">
+  {{ botao("Sim, apagar", classe="perigo") }} <a href="/admin/integracoes/{{ oa.id }}">Cancelar</a>
+</form>
+{% endblock %}

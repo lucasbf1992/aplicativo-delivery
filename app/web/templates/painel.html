@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import tabela %}
+{% block titulo %}Início{% endblock %}
+{% block conteudo %}
+<h1>Início</h1>
+<section class="cartoes">
+  <div class="cartao"><h2>Pedidos de hoje (UTC)</h2>
+    {% if pedidos_hoje %}
+    <ul>{% for status, total in pedidos_hoje.items() %}<li>{{ status }}: {{ total }}</li>{% endfor %}</ul>
+    {% else %}<p>Nenhum pedido hoje. <a href="/admin/pedidos">Ver pedidos</a></p>{% endif %}
+  </div>
+  <div class="cartao"><h2>Eventos sem confirmação (polling)</h2>
+    <p>{{ eventos_pendentes }}</p>
+  </div>
+  <div class="cartao"><h2>Vínculos com erro</h2>
+    {% if vinculos_com_erro %}
+    <ul>{% for v in vinculos_com_erro %}
+      <li class="com-erro"><a href="/admin/restaurantes/{{ v.merchant_id }}">{{ v.merchant_id }}</a>:
+        onboarding {{ v.onboarding_status }}{% if v.onboarding_erro %} ({{ v.onboarding_erro }}){% endif %};
+        cardápio {{ v.menu_status or "—" }}</li>
+    {% endfor %}</ul>
+    {% else %}<p>Nenhum.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

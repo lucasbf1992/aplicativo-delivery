@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import tabela, campo, botao, aviso %}
+{% block titulo %}Integrações{% endblock %}
+{% block conteudo %}
+<h1>Integrações (OAs)</h1>
+{% for e in erros %}{{ aviso(e) }}{% endfor %}
+{% call tabela(["Nome", "URL", "app_id", "Polling"]) %}
+  {% for i in integracoes %}
+  <tr><td><a href="/admin/integracoes/{{ i.id }}">{{ i.nome }}</a></td><td>{{ i.base_url }}</td><td>{{ i.app_id }}</td><td>{{ "sim" if i.polling_ativo else "não" }}</td></tr>
+  {% else %}<tr><td colspan="4">Nenhuma OA cadastrada.</td></tr>{% endfor %}
+{% endcall %}
+<h2>Nova OA</h2>
+<form method="post" action="/admin/integracoes" class="formulario">
+  {{ campo("nome", "Nome", f.get("nome", ""), obrigatorio=True) }}
+  {{ campo("base_url", "URL base (http://...)", f.get("base_url", ""), obrigatorio=True) }}
+  {{ campo("app_id", "app_id (X-App-Id da OA)", f.get("app_id", ""), obrigatorio=True) }}
+  <label class="campo"><span><input type="checkbox" name="polling"> Polling ativo</span></label>
+  {{ botao("Cadastrar OA") }}
+</form>
+{% endblock %}

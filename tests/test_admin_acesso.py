@@ -36,8 +36,8 @@ async def test_login_certo_abre_sessao_com_cookie_seguro(cliente_admin):
     cookie = resposta.headers["set-cookie"].lower()
     assert "admin_sessao=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
 
-    pagina = await cliente_admin.get("/admin", follow_redirects=False)
-    assert pagina.status_code == 303 and pagina.headers["location"] == "/admin/pedidos"
+    painel = await cliente_admin.get("/admin", follow_redirects=False)
+    assert painel.status_code == 200  # /admin é o painel inicial, com sessão
 
 
 async def test_login_errado_nao_abre(cliente_admin):
