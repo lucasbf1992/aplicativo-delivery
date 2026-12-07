@@ -178,12 +178,16 @@ class ClienteOA:
         )
         _garantir_ok(resposta)
 
-    async def acao_pedido(self, order_id: str, acao: str) -> None:
-        """POST /v1/orders/{orderId}/{acao} (confirm, preparing, readyForPickup, dispatch...).
+    async def acao_pedido(self, order_id: str, acao: str, corpo: dict | None = None) -> None:
+        """POST /v1/orders/{orderId}/{acao} (confirm, preparing, ..., requestCancellation).
 
-        Recusa da OA (4xx/5xx) vira OAErro com o texto da OA.
+        `corpo` só nas ações que pedem (cancelamentos). Recusa da OA (4xx/5xx) vira OAErro.
         """
-        resposta = await self._autenticado("POST", f"/v1/orders/{order_id}/{acao}")
+        resposta = (
+            await self._autenticado("POST", f"/v1/orders/{order_id}/{acao}", json=corpo)
+            if corpo is not None
+            else await self._autenticado("POST", f"/v1/orders/{order_id}/{acao}")
+        )
         _garantir_ok(resposta)
 
     async def validar_codigo(self, order_id: str, codigo: str) -> str | None:

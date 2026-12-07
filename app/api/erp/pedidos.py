@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session
 from app.integrations.oa_client import OAErro
 from app.models.pedido import PedidoRow
-from app.schemas.opendelivery.order import OrderTracking
+from app.schemas.opendelivery.order import OrderTracking, RequestCancelled, RequestDenied
 from app.services import acoes, integracao
 from app.services.catalogo import NaoEncontrado
 from app.services.maquina_pedido import TransicaoInvalida
@@ -21,7 +21,15 @@ router = APIRouter(prefix="/erp/orders", tags=["erp-pedidos"])
 Sessao = Annotated[AsyncSession, Depends(get_session)]
 
 # Ações sem corpo: o ERP só precisa do id do pedido.
-ACOES_SIMPLES = ("confirm", "preparing", "readyForPickup", "dispatch", "pickedUp", "delivered")
+ACOES_SIMPLES = (
+    "confirm",
+    "preparing",
+    "readyForPickup",
+    "dispatch",
+    "pickedUp",
+    "delivered",
+    "acceptCancellation",
+)
 
 
 def _pedido_api(linha: PedidoRow) -> dict:
@@ -130,3 +138,33 @@ async def validar_codigo(
     if motivo is None:
         return {"valido": True}
     return {"valido": False, "motivo": motivo}
+
+
+async def _acao_com_corpo(pedido_id: str, request: Request, acao: str, corpo: dict) -> Response:
+    try:
+        await acoes.executar(
+            request.app.state.db.sessionmaker, request.app.state.http, pedido_id, acao, corpo
+        )
+    except (NaoEncontrado, TransicaoInvalida, acoes.AcaoRecusada) as e:
+        raise _erro_da_acao(e, acao) from e
+    return Response(status_code=204)
+
+
+@router.post("/{pedido_id}/requestCancellation", status_code=204)
+async def pedir_cancelamento(pedido_id: str, corpo: RequestCancelled, request: Request) -> Response:
+    """Cancelamento iniciado pelo ERP (a OA responde 202 e o pedido só é cancelado quando o
+    evento CANCELLED chegar). Ação repetida ou fora do status dá 422 sem chamar a OA."""
+    return await _acao_com_corpo(
+        pedido_id,
+        request,
+        "requestCancellation",
+        corpo.model_dump(by_alias=True, exclude_none=True),
+    )
+
+
+@router.post("/{pedido_id}/denyCancellation", status_code=204)
+async def negar_cancelamento(pedido_id: str, corpo: RequestDenied, request: Request) -> Response:
+    """Nega um cancelamento pedido pelo cliente/aplicativo (ORDER_CANCELLATION_REQUEST)."""
+    return await _acao_com_corpo(
+        pedido_id, request, "denyCancellation", corpo.model_dump(by_alias=True, exclude_none=True)
+    )

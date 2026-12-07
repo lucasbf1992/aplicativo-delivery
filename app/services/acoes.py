@@ -91,7 +91,7 @@ async def _chamar_oa(cliente: ClienteOA, pedido_id: str, acao: str, corpo: dict 
     if acao == "tracking":
         await cliente.rastrear(pedido_id, corpo or {})
     else:
-        await cliente.acao_pedido(pedido_id, acao)
+        await cliente.acao_pedido(pedido_id, acao, corpo)
 
 
 async def enviar(
