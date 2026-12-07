@@ -11,8 +11,8 @@ templates = Jinja2Templates(directory=DIR / "templates")
 
 
 def pagina(
-    request: Request, nome: str, status: int = 200, logado: bool = True, **contexto
+    request: Request, modelo: str, status: int = 200, logado: bool = True, **contexto
 ) -> Response:
     return templates.TemplateResponse(
-        request, nome, {"logado": logado, **contexto}, status_code=status
+        request, modelo, {"logado": logado, **contexto}, status_code=status
     )

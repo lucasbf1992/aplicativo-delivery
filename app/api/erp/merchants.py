@@ -4,7 +4,6 @@ Sem autenticação por enquanto: a Fase 2 não define quem pode usar o ERP. Ver 
 """
 
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import TypeAdapter, ValidationError
@@ -67,28 +66,14 @@ async def listar_merchants(session: Sessao) -> list[dict]:
 @router.post("", status_code=201)
 async def criar_merchant(corpo: MerchantNovo, session: Sessao) -> dict:
     """Cadastra o merchant (sem cardápio ainda) e devolve a API key. Ela aparece só aqui."""
-    merchant_id = corpo.id or f"{corpo.basicInfo.document}-{uuid4()}"
     try:
-        doc = od.Merchant.model_validate(
-            {
-                "lastUpdate": catalogo.agora(),
-                "TTL": corpo.TTL,
-                "id": merchant_id,
-                "status": corpo.status,
-                "basicInfo": corpo.basicInfo.to_od(),
-                "services": [],
-                "menus": [],
-                "categories": [],
-                "itemOffers": [],
-                "items": [],
-            }
-        )
+        doc = catalogo.documento_novo(corpo)
     except ValidationError as e:
         raise HTTPException(
             422, [{"loc": list(x["loc"]), "msg": x["msg"]} for x in e.errors()]
         ) from e
     chave = await _executar(catalogo.criar(session, doc))
-    return {"id": merchant_id, "apiKey": chave}
+    return {"id": doc.id, "apiKey": chave}
 
 
 @router.post("/import")

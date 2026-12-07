@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import aviso, botao %}
+{% block titulo %}Importar restaurante{% endblock %}
+{% block conteudo %}
+<h1>Importar JSON Open Delivery</h1>
+<p>Formato do schema Merchant da spec 1.7.1. Cole o JSON ou envie um arquivo .json.</p>
+{% for e in erros %}{{ aviso(e) }}{% endfor %}
+{% if resultado %}
+  {{ aviso("Restaurante " ~ ("criado" if resultado.criado else "atualizado") ~ ": " ~ resultado.merchant_id, "ok") }}
+  {% if resultado.chave %}{{ aviso("Chave de API (mostrada uma única vez): " ~ resultado.chave, "ok") }}{% endif %}
+{% endif %}
+<form method="post" action="/admin/restaurantes/importar" enctype="multipart/form-data" class="formulario">
+  <label class="campo"><span>JSON</span><textarea name="json" rows="12"></textarea></label>
+  <label class="campo"><span>ou arquivo</span><input type="file" name="arquivo" accept=".json,application/json"></label>
+  {{ botao("Importar") }}
+</form>
+{% endblock %}

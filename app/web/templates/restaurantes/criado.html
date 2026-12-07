@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import aviso %}
+{% block titulo %}Restaurante criado{% endblock %}
+{% block conteudo %}
+<h1>Restaurante "{{ nome }}" criado</h1>
+{{ aviso("Chave de API (mostrada uma única vez; o sistema guarda só o hash). Copie agora: " ~ chave, "ok") }}
+<p><a href="/admin/restaurantes/{{ merchant_id }}">Abrir o restaurante</a></p>
+{% endblock %}

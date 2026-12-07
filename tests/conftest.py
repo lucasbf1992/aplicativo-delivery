@@ -67,3 +67,15 @@ async def mock_oa_client(mock_settings) -> AsyncIterator[httpx.AsyncClient]:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://mock-oa") as client:
             yield client
+
+
+@pytest.fixture
+async def admin(erp_app) -> AsyncIterator[httpx.AsyncClient]:
+    """Cliente com sessão de login no /admin (sem token de /erp: o /admin não usa)."""
+    transport = httpx.ASGITransport(app=erp_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://erp") as cliente:
+        resposta = await cliente.post(
+            "/admin/login", data={"usuario": USUARIO_ADMIN, "senha": SENHA_ADMIN}
+        )
+        assert resposta.status_code == 303
+        yield cliente

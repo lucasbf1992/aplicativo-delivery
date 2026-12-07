@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}{{ nome }}{% endblock %}
+{% block conteudo %}
+<p><a href="/admin/restaurantes">← Restaurantes</a></p>
+<h1>{{ nome }}</h1>
+<nav class="abas">
+  {% for a in abas %}
+  <button type="button" hx-get="/admin/restaurantes/{{ merchant_id }}/aba/{{ a }}" hx-target="#aba" hx-swap="innerHTML">{{ a|capitalize }}</button>
+  {% endfor %}
+</nav>
+<div id="aba" hx-get="/admin/restaurantes/{{ merchant_id }}/aba/{{ aba_inicial }}" hx-trigger="load" hx-swap="innerHTML"></div>
+<p><a href="/admin/restaurantes/{{ merchant_id }}/apagar">Apagar restaurante…</a></p>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% from "_componentes.html" import tabela, aviso, botao %}
+<div id="aba-conteudo">
+{% if mensagem %}{{ aviso(mensagem, tipo) }}{% endif %}
+{% for e in erros %}{{ aviso(e) }}{% endfor %}
+{% call tabela(["Tipo", "Status", "Cardápio", "Dias", "Horário", ""]) %}
+  {% for s in servicos %}
+  {% set horario = s.serviceHours.weekHours[0] if s.serviceHours.weekHours else none %}
+  <tr>
+    <td>{{ s.serviceType }}</td>
+    <td>{{ s.status }}</td>
+    <td>{{ menus | selectattr("id", "equalto", s.menuId) | map(attribute="name") | first or s.menuId }}</td>
+    <td>{{ horario.dayOfWeek | join(", ") if horario else "—" }}</td>
+    <td>{{ (horario.timePeriods.startTime ~ " – " ~ horario.timePeriods.endTime) if horario else "—" }}</td>
+    <td>
+      <form hx-post="/admin/restaurantes/{{ merchant_id }}/servicos/{{ s.id }}/apagar" hx-target="#aba" hx-swap="innerHTML" style="display:inline">
+        {{ botao("Apagar", classe="perigo") }}
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6">Nenhum serviço.</td></tr>
+  {% endfor %}
+{% endcall %}
+
+<h2>Novo serviço</h2>
+{% if menus %}
+<form hx-post="/admin/restaurantes/{{ merchant_id }}/servicos" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+  <label class="campo"><span>Tipo</span><select name="tipo">{% for t in servico_opcoes %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+  <label class="campo"><span>Cardápio</span><select name="menu_id">{% for m in menus %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+  <label class="campo"><span>Status</span><select name="status">{% for s in status_opcoes %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></label>
+  <label class="campo"><span>Dias</span><select name="dias" multiple size="7">{% for d in dias %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></label>
+  <label class="campo"><span>Início (HH:MM)</span><input name="inicio" value="11:00"></label>
+  <label class="campo"><span>Fim (HH:MM)</span><input name="fim" value="23:00"></label>
+  {{ botao("Criar serviço") }}
+</form>
+{% else %}
+{{ aviso("Crie um cardápio (menu) antes de criar um serviço: aba Cardápio.") }}
+{% endif %}
+</div>

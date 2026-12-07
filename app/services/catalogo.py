@@ -308,6 +308,27 @@ async def alterar(
     return novo
 
 
+def documento_novo(corpo) -> od.Merchant:
+    """Merchant vazio (sem cardápio) a partir do cadastro do ERP. ID padrão: "<CNPJ>-<uuid>"."""
+    from uuid import uuid4
+
+    merchant_id = corpo.id or f"{corpo.basicInfo.document}-{uuid4()}"
+    return od.Merchant.model_validate(
+        {
+            "lastUpdate": agora(),
+            "TTL": corpo.TTL,
+            "id": merchant_id,
+            "status": corpo.status,
+            "basicInfo": corpo.basicInfo.to_od(),
+            "services": [],
+            "menus": [],
+            "categories": [],
+            "itemOffers": [],
+            "items": [],
+        }
+    )
+
+
 async def criar(session: AsyncSession, doc: od.Merchant) -> str:
     """Cadastra um merchant novo e devolve a API key gerada."""
     if await session.get(MerchantRow, doc.id) is not None:

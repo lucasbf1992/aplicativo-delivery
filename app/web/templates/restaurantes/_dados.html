@@ -1,0 +1,19 @@
+{% from "_componentes.html" import campo, botao, aviso %}
+<div id="aba-conteudo">
+{% if mensagem %}{{ aviso(mensagem, tipo) }}{% endif %}
+{% for e in erros %}{{ aviso(e) }}{% endfor %}
+{% if chave %}{{ aviso("Chave de API: " ~ chave) }}{% endif %}
+<form hx-post="/admin/restaurantes/{{ merchant_id }}/dados" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+  {{ campo("nome", "Nome", bi.name, obrigatorio=True) }}
+  {{ campo("descricao", "Descrição", bi.description) }}
+  {{ campo("email", "E-mail", bi.contactEmails[0] if bi.contactEmails else "", tipo="email") }}
+  {{ campo("telefone", "Telefone", bi.contactPhones.commercialNumber, obrigatorio=True) }}
+  <label class="campo"><span>Status</span>
+    <select name="status">{% for s in status_opcoes %}<option value="{{ s }}" {% if s == status_atual %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  </label>
+  {{ botao("Salvar dados") }}
+</form>
+<h2>Chave de API</h2>
+<p>A chave em uso não aparece aqui: o sistema guarda só o hash. Trocar gera uma nova e invalida a anterior.</p>
+<button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/chave" hx-target="#aba" hx-swap="innerHTML">Gerar nova chave</button>
+</div>

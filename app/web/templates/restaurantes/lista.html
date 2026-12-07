@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import tabela %}
+{% block titulo %}Restaurantes{% endblock %}
+{% block conteudo %}
+<h1>Restaurantes</h1>
+<p><a href="/admin/restaurantes/novo">Novo restaurante</a> · <a href="/admin/restaurantes/importar">Importar JSON</a></p>
+{% call tabela(["Nome", "CNPJ", "Status", "Última atualização"]) %}
+  {% for r in restaurantes %}
+  <tr>
+    <td><a href="/admin/restaurantes/{{ r.id }}">{{ r.basic_info.get("name", r.id) }}</a></td>
+    <td>{{ r.basic_info.get("document", "—") }}</td>
+    <td>{{ r.status }}</td>
+    <td>{{ r.last_update.strftime("%d/%m %H:%M") }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Nenhum restaurante ainda.</td></tr>
+  {% endfor %}
+{% endcall %}
+{% endblock %}

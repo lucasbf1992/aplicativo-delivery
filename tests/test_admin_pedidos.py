@@ -9,7 +9,6 @@ from asgi_lifespan import LifespanManager
 
 from app.core.config import Settings
 from app.main import create_app
-from tests.conftest import SENHA_ADMIN, USUARIO_ADMIN
 from tests.helpers_pedidos import OA, PEDIDO_OA, _cabecalhos, _vinculo
 
 ORDEM = "ord-1"
@@ -39,18 +38,6 @@ async def _webhook(erp_client, seed, event_id: str, tipo: str) -> None:
         headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]},
     )
     assert resposta.status_code == 200, resposta.text
-
-
-@pytest.fixture
-async def admin(erp_app):
-    """Cliente logado no /admin (cookie de sessão), sem token de /erp."""
-    transport = httpx.ASGITransport(app=erp_app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://erp") as cliente:
-        resposta = await cliente.post(
-            "/admin/login", data={"usuario": USUARIO_ADMIN, "senha": SENHA_ADMIN}
-        )
-        assert resposta.status_code == 303
-        yield cliente
 
 
 @pytest.fixture

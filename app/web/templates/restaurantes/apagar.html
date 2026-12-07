@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import aviso, botao %}
+{% block titulo %}Apagar restaurante{% endblock %}
+{% block conteudo %}
+<h1>Apagar "{{ nome }}"?</h1>
+{{ aviso("Apaga o restaurante, o cardápio, os serviços e os vínculos com as OAs. Não dá para desfazer.") }}
+<form method="post" action="/admin/restaurantes/{{ merchant_id }}/apagar" class="formulario">
+  {{ botao("Sim, apagar", classe="perigo") }}
+  <a href="/admin/restaurantes/{{ merchant_id }}">Cancelar</a>
+</form>
+{% endblock %}
