@@ -1,22 +1,24 @@
 """Pedidos recebidos da OA e ações do ERP sobre eles (`/erp/orders`)."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
 from app.integrations.oa_client import OAErro
-from app.models.pedido import PedidoRow
+from app.models.pedido import PedidoEventoRow, PedidoRow
 from app.schemas.opendelivery.order import OrderTracking, RequestCancelled, RequestDenied
 from app.services import acoes, integracao
 from app.services.catalogo import NaoEncontrado
 from app.services.maquina_pedido import TransicaoInvalida
 
 router = APIRouter(prefix="/erp/orders", tags=["erp-pedidos"])
+eventos_router = APIRouter(prefix="/erp/events", tags=["erp-pedidos"])
 
 Sessao = Annotated[AsyncSession, Depends(get_session)]
 
@@ -32,6 +34,34 @@ ACOES_SIMPLES = (
 )
 
 
+def _evento_api(linha: PedidoEventoRow) -> dict:
+    return {
+        "event_id": linha.event_id,
+        "order_id": linha.order_id,
+        "vinculo_id": linha.vinculo_id,
+        "tipo": linha.event_type,
+        "origem": linha.origem,
+        "recebido_em": integracao._iso(linha.recebido_em),
+        "ack_em": integracao._iso(linha.ack_em),
+    }
+
+
+@router.get(
+    "/{pedido_id}/events",
+    summary="Eventos recebidos de um pedido",
+    description="Em ordem de recebimento. `ack_em` só é preenchido em eventos de polling.",
+)
+async def eventos_do_pedido(pedido_id: str, session: Sessao) -> list[dict]:
+    linhas = (
+        await session.scalars(
+            select(PedidoEventoRow)
+            .where(PedidoEventoRow.order_id == pedido_id)
+            .order_by(PedidoEventoRow.recebido_em)
+        )
+    ).all()
+    return [_evento_api(linha) for linha in linhas]
+
+
 def _pedido_api(linha: PedidoRow) -> dict:
     return {
         "id": linha.id,
@@ -41,10 +71,48 @@ def _pedido_api(linha: PedidoRow) -> dict:
     }
 
 
-@router.get("")
-async def listar_pedidos(session: Sessao) -> list[dict]:
-    linhas = (await session.scalars(select(PedidoRow).order_by(PedidoRow.atualizado_em))).all()
-    return [_pedido_api(linha) for linha in linhas]
+@router.get(
+    "",
+    summary="Lista pedidos recebidos",
+    description="Filtros por loja, status, tipo e período de criação; paginação com limit/offset.",
+)
+async def listar_pedidos(
+    session: Sessao,
+    merchant_id: str | None = None,
+    status: str | None = None,
+    tipo: str | None = None,
+    de: Annotated[datetime | None, Query(description="criados a partir de (ISO 8601)")] = None,
+    ate: Annotated[datetime | None, Query(description="criados até (ISO 8601)")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict:
+    filtros = []
+    if merchant_id:
+        filtros.append(PedidoRow.merchant_id == merchant_id)
+    if status:
+        filtros.append(PedidoRow.status == status)
+    if tipo:
+        filtros.append(PedidoRow.tipo == tipo)
+    if de:
+        filtros.append(PedidoRow.criado_em >= de)
+    if ate:
+        filtros.append(PedidoRow.criado_em <= ate)
+    total = await session.scalar(select(func.count()).select_from(PedidoRow).where(*filtros))
+    linhas = (
+        await session.scalars(
+            select(PedidoRow)
+            .where(*filtros)
+            .order_by(PedidoRow.criado_em.desc(), PedidoRow.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "itens": [_pedido_api(linha) for linha in linhas],
+    }
 
 
 @router.get("/{pedido_id}")
@@ -168,3 +236,35 @@ async def negar_cancelamento(pedido_id: str, corpo: RequestDenied, request: Requ
     return await _acao_com_corpo(
         pedido_id, request, "denyCancellation", corpo.model_dump(by_alias=True, exclude_none=True)
     )
+
+
+@eventos_router.get(
+    "",
+    summary="Eventos recebidos da OA",
+    description="Com `pendentes=true`, só os eventos de polling que ainda não tiveram ack.",
+)
+async def listar_eventos(
+    session: Sessao,
+    pendentes: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict:
+    filtros = []
+    if pendentes:
+        filtros += [PedidoEventoRow.origem == "POLLING", PedidoEventoRow.ack_em.is_(None)]
+    total = await session.scalar(select(func.count()).select_from(PedidoEventoRow).where(*filtros))
+    linhas = (
+        await session.scalars(
+            select(PedidoEventoRow)
+            .where(*filtros)
+            .order_by(PedidoEventoRow.recebido_em)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "itens": [_evento_api(linha) for linha in linhas],
+    }

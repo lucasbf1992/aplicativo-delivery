@@ -20,6 +20,12 @@ class PedidoEventoRow(Base):
     order_id: Mapped[str] = mapped_column(String(100), index=True)
     event_type: Mapped[str] = mapped_column(String(60))
     recebido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # WEBHOOK | POLLING
+    origem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Quando o ERP deu ack (só eventos de polling precisam de ack).
+    ack_em: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=True
+    )
 
 
 class PedidoRow(Base):
@@ -33,6 +39,11 @@ class PedidoRow(Base):
     )
     dados: Mapped[dict] = mapped_column(JSON)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Colunas de consulta, copiadas do JSON a cada gravação (ver services/pedidos.resumo).
+    merchant_id: Mapped[str | None] = mapped_column(String(100), index=True, nullable=True)
+    tipo: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    status: Mapped[str | None] = mapped_column(String(60), index=True, nullable=True)
+    criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AcaoPedidoRow(Base):

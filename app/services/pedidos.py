@@ -8,7 +8,7 @@ import logging
 from datetime import UTC, datetime
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -19,12 +19,35 @@ from app.services import integracao
 
 log = logging.getLogger(__name__)
 
+ORIGEM_WEBHOOK = "WEBHOOK"
+ORIGEM_POLLING = "POLLING"
+
+
+def _data(texto: str | None) -> datetime | None:
+    if not texto:
+        return None
+    return datetime.fromisoformat(texto.replace("Z", "+00:00"))
+
+
+def aplicar_pedido(
+    linha: PedidoRow, *, vinculo_id: str, merchant_id: str, dados: dict, agora: datetime
+) -> None:
+    """Grava o JSON da OA e as colunas de consulta (loja, tipo, status, criação)."""
+    linha.vinculo_id = vinculo_id
+    linha.dados = dados
+    linha.atualizado_em = agora
+    linha.merchant_id = merchant_id
+    linha.tipo = dados.get("type")
+    linha.status = dados.get("lastEvent")
+    linha.criado_em = _data(dados.get("createdAt"))
+
 
 async def registrar_evento(
     sessionmaker: async_sessionmaker,
     http: httpx.AsyncClient,
     vinculo_id: str,
     evento: Event,
+    origem: str = ORIGEM_WEBHOOK,
 ) -> bool:
     """Grava o evento e o pedido. Devolve False se o evento já estava gravado (duplicado)."""
     async with sessionmaker() as session:
@@ -33,6 +56,7 @@ async def registrar_evento(
     dados = await _buscar_pedido(sessionmaker, http, vinculo_id, evento.orderId)
     agora = datetime.now(UTC)
     async with sessionmaker() as session:
+        vinculo = await session.get(MerchantIntegrationRow, vinculo_id)
         session.add(
             PedidoEventoRow(
                 event_id=evento.eventId,
@@ -40,18 +64,20 @@ async def registrar_evento(
                 order_id=evento.orderId,
                 event_type=str(evento.eventType),
                 recebido_em=agora,
+                origem=origem,
             )
         )
         linha = await session.get(PedidoRow, evento.orderId)
         if linha is None:
-            session.add(
-                PedidoRow(
-                    id=evento.orderId, vinculo_id=vinculo_id, dados=dados, atualizado_em=agora
-                )
-            )
-        else:
-            linha.dados = dados
-            linha.atualizado_em = agora
+            linha = PedidoRow(id=evento.orderId)
+            session.add(linha)
+        aplicar_pedido(
+            linha,
+            vinculo_id=vinculo_id,
+            merchant_id=vinculo.merchant_id,
+            dados=dados,
+            agora=agora,
+        )
         try:
             await session.commit()
         except IntegrityError:
@@ -68,10 +94,19 @@ async def _buscar_pedido(
     order_id: str,
 ) -> dict:
     async with sessionmaker() as session:
-        carregado = await integracao._carregar(session, vinculo_id)
-    vinculo, integrado = carregado
+        vinculo, integrado = await integracao._carregar(session, vinculo_id)
     cliente = integracao._cliente(http, sessionmaker, vinculo, integrado)
     return await cliente.pedido(order_id)
+
+
+async def _marcar_ack(sessionmaker: async_sessionmaker, event_ids: list[str]) -> None:
+    async with sessionmaker() as session:
+        await session.execute(
+            update(PedidoEventoRow)
+            .where(PedidoEventoRow.event_id.in_(event_ids))
+            .values(ack_em=datetime.now(UTC))
+        )
+        await session.commit()
 
 
 async def consultar_polling(
@@ -90,11 +125,13 @@ async def consultar_polling(
     eventos = await cliente.polling(vinculo.merchant_id)
     novos = 0
     for evento in eventos:
-        if await registrar_evento(sessionmaker, http, vinculo_id, evento):
+        if await registrar_evento(sessionmaker, http, vinculo_id, evento, ORIGEM_POLLING):
             novos += 1
     acks = [AckEvent.from_event(evento) for evento in eventos]
     for inicio in range(0, len(acks), ACK_BATCH_LIMIT):
-        await cliente.confirmar_eventos(acks[inicio : inicio + ACK_BATCH_LIMIT])
+        lote = acks[inicio : inicio + ACK_BATCH_LIMIT]
+        await cliente.confirmar_eventos(lote)
+        await _marcar_ack(sessionmaker, [a.id for a in lote])
     return novos
 
 

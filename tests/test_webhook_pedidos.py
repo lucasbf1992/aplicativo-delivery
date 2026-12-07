@@ -60,7 +60,7 @@ async def test_listar_e_ler_pedido_recebido(erp_client, seed, oa_mock):
     detalhe = await erp_client.get("/erp/orders/ord-1")
     ausente = await erp_client.get("/erp/orders/nao-existe")
 
-    assert lista.status_code == 200 and [p["id"] for p in lista.json()] == ["ord-1"]
+    assert lista.status_code == 200 and [p["id"] for p in lista.json()["itens"]] == ["ord-1"]
     assert detalhe.json()["dados"]["displayId"] == "1"
     assert ausente.status_code == 404
 
@@ -174,7 +174,9 @@ async def test_polling_duas_lojas_na_mesma_oa_nao_mistura_pedidos(erp_client, se
         app.state.db.sessionmaker, app.state.http, vinculos[loja_b["id"]]
     )
 
-    lojas = {p["id"]: p["vinculo_id"] for p in (await erp_client.get("/erp/orders")).json()}
+    lojas = {
+        p["id"]: p["vinculo_id"] for p in (await erp_client.get("/erp/orders")).json()["itens"]
+    }
     assert lojas == {"ord-a1": vinculos[seed["id"]], "ord-b1": vinculos[loja_b["id"]]}
     acks = [json.loads(c.request.content) for c in ack.calls]
     assert [[item["id"] for item in lote] for lote in acks] == [["ev-a1"], ["ev-b1"]]

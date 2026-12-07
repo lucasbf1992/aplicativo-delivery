@@ -7,7 +7,7 @@ import httpx
 from fastapi import FastAPI
 
 from app.api import health
-from app.api.erp import integracoes_router, pedidos_router
+from app.api.erp import eventos_router, integracoes_router, pedidos_router
 from app.api.erp import router as erp_router
 from app.api.opendelivery import router as opendelivery_router
 from app.core.config import Settings, get_settings
@@ -15,6 +15,21 @@ from app.core.database import Database
 from app.services import acoes, pedidos
 
 log = logging.getLogger(__name__)
+
+
+TAGS_DOCUMENTACAO = [
+    {"name": "open-delivery", "description": "Rotas que a OA chama no ERP (Software Service)."},
+    {
+        "name": "erp-integracoes",
+        "description": "Cadastro de OAs, vínculos merchant × OA, onboarding e cardápio.",
+    },
+    {
+        "name": "erp-pedidos",
+        "description": "Pedidos recebidos: consulta, eventos e ações enviadas à OA.",
+    },
+    {"name": "erp-merchants", "description": "Catálogo de lojas e cardápio no ERP."},
+    {"name": "health", "description": "Verificação de saúde do serviço."},
+]
 
 
 async def _laco(app: FastAPI, intervalo: int, tarefa: Callable[..., Awaitable[object]]) -> None:
@@ -56,11 +71,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await app.state.http.aclose()
         await app.state.db.dispose()
 
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        lifespan=lifespan,
+        openapi_tags=TAGS_DOCUMENTACAO,
+    )
     app.include_router(health.router)
     app.include_router(erp_router)
     app.include_router(integracoes_router)
     app.include_router(pedidos_router)
+    app.include_router(eventos_router)
     app.include_router(opendelivery_router)
     return app
 

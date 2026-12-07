@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.integrations.oa_client import ClienteOA, OAErro
 from app.models.pedido import AcaoPedidoRow, PedidoRow
-from app.services import integracao, maquina_pedido
+from app.services import integracao, maquina_pedido, pedidos
 from app.services.catalogo import NaoEncontrado
 from app.services.maquina_pedido import TransicaoInvalida
 
@@ -74,8 +74,13 @@ async def _atualizar_dados(
         return
     async with sessionmaker() as session:
         linha = await session.get(PedidoRow, pedido_id)
-        linha.dados = dados
-        linha.atualizado_em = _agora()
+        pedidos.aplicar_pedido(
+            linha,
+            vinculo_id=linha.vinculo_id,
+            merchant_id=linha.merchant_id,
+            dados=dados,
+            agora=_agora(),
+        )
         await session.commit()
 
 
