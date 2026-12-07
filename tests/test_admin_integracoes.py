@@ -102,3 +102,75 @@ async def test_integracoes_sem_login_redirecionam(erp_app):
     transporte = httpx.ASGITransport(app=erp_app)
     async with httpx.AsyncClient(transport=transporte, base_url="http://erp") as anonimo:
         assert (await anonimo.get("/admin/integracoes", follow_redirects=False)).status_code == 303
+
+
+async def _vincular_com_um_pedido(admin, erp_client, erp_app, seed, oa_mock) -> str:
+    """Vínculo com 1 pedido e 1 evento gravados, como se a OA já tivesse mandado algo."""
+    from datetime import UTC, datetime
+
+    from app.models.pedido import PedidoEventoRow, PedidoRow
+
+    await erp_client.post("/erp/merchants/import", json=seed)
+    integracao_id = await _oa_cadastrada(admin, erp_app)
+    await admin.post(
+        f"/admin/restaurantes/{seed['id']}/vinculos",
+        data={"integration_id": integracao_id, "client_id": "cli-1", "client_secret": SEGREDO},
+    )
+    agora = datetime.now(UTC)
+    async with erp_app.state.db.sessionmaker() as session:
+        vinculo_id = (await session.scalars(select(MerchantIntegrationRow.id))).one()
+        session.add(PedidoRow(id="pedido-1", vinculo_id=vinculo_id, dados={}, atualizado_em=agora))
+        session.add(
+            PedidoEventoRow(
+                event_id="evento-1",
+                vinculo_id=vinculo_id,
+                order_id="pedido-1",
+                event_type="PLACED",
+                recebido_em=agora,
+            )
+        )
+        await session.commit()
+    return vinculo_id
+
+
+async def _contagem(erp_app) -> tuple[int, int, int]:
+    from app.models.pedido import PedidoEventoRow, PedidoRow
+
+    async with erp_app.state.db.sessionmaker() as session:
+        return (
+            len((await session.scalars(select(MerchantIntegrationRow))).all()),
+            len((await session.scalars(select(PedidoRow))).all()),
+            len((await session.scalars(select(PedidoEventoRow))).all()),
+        )
+
+
+async def test_desvincular_so_apaga_depois_da_confirmacao(
+    admin, erp_client, erp_app, seed, oa_mock
+):
+    vinculo_id = await _vincular_com_um_pedido(admin, erp_client, erp_app, seed, oa_mock)
+    aba = await admin.get(f"/admin/restaurantes/{seed['id']}/aba/integracoes")
+    # O botão não grava nada: só abre a confirmação.
+    assert f'hx-get="/admin/restaurantes/{seed["id"]}/vinculos/{vinculo_id}/apagar"' in aba.text
+    assert (
+        f'hx-post="/admin/restaurantes/{seed["id"]}/vinculos/{vinculo_id}/apagar"' not in aba.text
+    )
+
+    confirmacao = await admin.get(f"/admin/restaurantes/{seed['id']}/vinculos/{vinculo_id}/apagar")
+    assert "1 pedido(s)" in confirmacao.text and "1 evento(s)" in confirmacao.text
+    assert await _contagem(erp_app) == (1, 1, 1)
+
+    apagou = await admin.post(f"/admin/restaurantes/{seed['id']}/vinculos/{vinculo_id}/apagar")
+    assert "Apagados: 1 pedido(s) e 1 evento(s)" in apagou.text
+    assert await _contagem(erp_app) == (0, 0, 0)
+
+
+async def test_telas_de_apagar_citam_pedidos_e_eventos(admin, erp_client, erp_app, seed, oa_mock):
+    await _vincular_com_um_pedido(admin, erp_client, erp_app, seed, oa_mock)
+    restaurante = await admin.get(f"/admin/restaurantes/{seed['id']}/apagar")
+    assert "Junto apaga 1 pedido(s) e 1 evento(s)" in restaurante.text
+    async with erp_app.state.db.sessionmaker() as session:
+        integracao_id = (await session.scalars(select(IntegrationRow.id))).one()
+    oa = await admin.get(f"/admin/integracoes/{integracao_id}/apagar")
+    assert "Junto apaga 1 pedido(s) e 1 evento(s)" in oa.text
+    assert "1 vínculo(s)" in oa.text
+    assert await _contagem(erp_app) == (1, 1, 1)

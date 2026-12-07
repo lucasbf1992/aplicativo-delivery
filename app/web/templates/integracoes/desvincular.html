@@ -1,0 +1,10 @@
+{% from "_componentes.html" import aviso, botao %}
+<div id="aba-conteudo">
+<h2>Desvincular "{{ oa_nome }}"?</h2>
+{{ aviso("Remove o vínculo no ERP e não avisa a OA. O cadastro lá continua como está.") }}
+{{ aviso("Junto apaga " ~ pedidos ~ " pedido(s) e " ~ eventos ~ " evento(s) deste vínculo.") }}
+<form hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ vinculo_id }}/apagar" hx-target="#aba" hx-swap="innerHTML" class="formulario">
+  {{ botao("Sim, desvincular", classe="perigo") }}
+  <button type="button" hx-get="/admin/restaurantes/{{ merchant_id }}/aba/integracoes" hx-target="#aba">Cancelar</button>
+</form>
+</div>

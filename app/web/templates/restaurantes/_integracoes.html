@@ -15,7 +15,7 @@
       <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/onboarding" hx-target="#aba" hx-swap="innerHTML">Refazer onboarding</button>
       <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/cardapio" hx-target="#aba" hx-swap="innerHTML">Avisar cardápio</button>
       <button type="button" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/status" hx-target="#aba" hx-swap="innerHTML">Ver status</button>
-      <button type="button" class="perigo" hx-post="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/apagar" hx-target="#aba" hx-swap="innerHTML">Desvincular</button>
+      <button type="button" class="perigo" hx-get="/admin/restaurantes/{{ merchant_id }}/vinculos/{{ v.id }}/apagar" hx-target="#aba" hx-swap="innerHTML">Desvincular</button>
     </td>
   </tr>
   {% else %}

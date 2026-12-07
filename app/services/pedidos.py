@@ -254,6 +254,21 @@ async def listar(
     return total, list(linhas)
 
 
+async def contar_do_vinculo(session: AsyncSession, vinculo_ids: list[str]) -> tuple[int, int]:
+    """Pedidos e eventos gravados nesses vínculos: é o que apagar o vínculo leva junto (cascade)."""
+    if not vinculo_ids:
+        return 0, 0
+    pedidos = await session.scalar(
+        select(func.count()).select_from(PedidoRow).where(PedidoRow.vinculo_id.in_(vinculo_ids))
+    )
+    eventos = await session.scalar(
+        select(func.count())
+        .select_from(PedidoEventoRow)
+        .where(PedidoEventoRow.vinculo_id.in_(vinculo_ids))
+    )
+    return pedidos or 0, eventos or 0
+
+
 async def ler(session: AsyncSession, pedido_id: str) -> PedidoRow | None:
     return await session.get(PedidoRow, pedido_id)
 

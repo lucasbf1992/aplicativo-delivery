@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session
 from app.integrations.oa_client import OAErro
 from app.models.integration import IntegrationRow, MerchantIntegrationRow
-from app.services import catalogo, integracao
+from app.services import catalogo, integracao, pedidos
 from app.web import formularios
 from app.web.acesso import DEPENDENCIAS_PROTEGIDAS
 from app.web.restaurantes import renderizar_aba
@@ -109,7 +109,22 @@ async def apagar_pagina(request: Request, integracao_id: str, session: Sessao) -
     linha = await _ache(session, integracao_id)
     if linha is None:
         return pagina(request, "erro.html", 404, erro="OA não encontrada.")
-    return pagina(request, "integracoes/apagar.html", oa=linha)
+    ids = (
+        await session.scalars(
+            select(MerchantIntegrationRow.id).where(
+                MerchantIntegrationRow.integration_id == integracao_id
+            )
+        )
+    ).all()
+    pedidos_n, eventos_n = await pedidos.contar_do_vinculo(session, list(ids))
+    return pagina(
+        request,
+        "integracoes/apagar.html",
+        oa=linha,
+        vinculos=len(ids),
+        pedidos=pedidos_n,
+        eventos=eventos_n,
+    )
 
 
 @router.post("/{integracao_id}/apagar")
@@ -223,16 +238,47 @@ async def ver_status(
     )
 
 
-@vinculos.post("/{vinculo_id}/apagar")
-async def desvincular(
+@vinculos.get("/{vinculo_id}/apagar")
+async def desvincular_pagina(
     request: Request, merchant_id: str, vinculo_id: str, session: Sessao
 ) -> Response:
-    """Remove o vínculo no ERP. Não avisa a OA: o cadastro lá continua como está."""
+    """Confirmação do desvínculo, no lugar da aba. O botão Desvincular só abre esta tela."""
     vinculo = await _vinculo(session, merchant_id, vinculo_id)
     if vinculo is None:
         return await _voltar(
             request, session, merchant_id, mensagem="Vínculo não existe.", tipo="erro"
         )
-    await session.delete(vinculo)
+    oa = await session.get(IntegrationRow, vinculo.integration_id)
+    pedidos_n, eventos_n = await pedidos.contar_do_vinculo(session, [vinculo_id])
+    return pagina(
+        request,
+        "integracoes/desvincular.html",
+        merchant_id=merchant_id,
+        vinculo_id=vinculo_id,
+        oa_nome=oa.nome if oa else vinculo.integration_id,
+        pedidos=pedidos_n,
+        eventos=eventos_n,
+    )
+
+
+@vinculos.post("/{vinculo_id}/apagar")
+async def desvincular(
+    request: Request, merchant_id: str, vinculo_id: str, session: Sessao
+) -> Response:
+    """Remove o vínculo no ERP e os pedidos e eventos dele. Não avisa a OA."""
+    vinculo = await _vinculo(session, merchant_id, vinculo_id)
+    if vinculo is None:
+        return await _voltar(
+            request, session, merchant_id, mensagem="Vínculo não existe.", tipo="erro"
+        )
+    pedidos_n, eventos_n = await pedidos.contar_do_vinculo(session, [vinculo_id])
+    await session.delete(vinculo)  # pedidos e eventos saem junto (ON DELETE CASCADE)
     await session.commit()
-    return await _voltar(request, session, merchant_id, mensagem="Vínculo removido no ERP.")
+    return await _voltar(
+        request,
+        session,
+        merchant_id,
+        mensagem=(
+            f"Vínculo removido no ERP. Apagados: {pedidos_n} pedido(s) e {eventos_n} evento(s)."
+        ),
+    )

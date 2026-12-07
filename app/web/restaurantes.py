@@ -18,7 +18,7 @@ from app.api.deps import get_session
 from app.models.integration import IntegrationRow, MerchantIntegrationRow
 from app.schemas.erp.merchant import MerchantNovo
 from app.schemas.opendelivery import merchant as od
-from app.services import catalogo, importacao, integracao
+from app.services import catalogo, importacao, integracao, pedidos
 from app.web import formularios
 from app.web.acesso import DEPENDENCIAS_PROTEGIDAS
 from app.web.templating import pagina
@@ -314,11 +314,15 @@ async def apagar_pagina(request: Request, merchant_id: str, session: Sessao) -> 
         doc = await _doc(session, merchant_id)
     except catalogo.NaoEncontrado:
         return _nao_achado(request, merchant_id)
+    ids = [v.id for v in await _vinculos(session, merchant_id)]
+    pedidos_n, eventos_n = await pedidos.contar_do_vinculo(session, ids)
     return pagina(
         request,
         "restaurantes/apagar.html",
         merchant_id=merchant_id,
         nome=doc["basicInfo"]["name"],
+        pedidos=pedidos_n,
+        eventos=eventos_n,
     )
 
 
