@@ -1,16 +1,12 @@
 """Rotas do /admin: login e logout (públicas) e as páginas protegidas por sessão."""
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
-from fastapi.templating import Jinja2Templates
 
 from app.web import acesso
-
-DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=DIR / "templates")
+from app.web.templating import pagina
 
 # Login e logout: sem sessão, só checam a origem dos POSTs.
 publico = APIRouter(
@@ -18,18 +14,8 @@ publico = APIRouter(
 )
 # Páginas do /admin: exigem sessão e origem válida.
 protegido = APIRouter(
-    prefix="/admin",
-    include_in_schema=False,
-    dependencies=[Depends(acesso.exigir_login), Depends(acesso.verificar_origem)],
+    prefix="/admin", include_in_schema=False, dependencies=acesso.DEPENDENCIAS_PROTEGIDAS
 )
-
-
-def pagina(
-    request: Request, nome: str, status: int = 200, logado: bool = True, **contexto
-) -> Response:
-    return templates.TemplateResponse(
-        request, nome, {"logado": logado, **contexto}, status_code=status
-    )
 
 
 @publico.get("/login")

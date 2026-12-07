@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import tabela %}
+{% block titulo %}Pedido {{ pedido.dados.get("displayId", "") }}{% endblock %}
+{% block conteudo %}
+<p><a href="/admin/pedidos">← Pedidos</a></p>
+<h1>Pedido {{ pedido.dados.get("displayId", pedido.id) }}</h1>
+<dl class="resumo">
+  <dt>ID</dt><dd>{{ pedido.id }}</dd>
+  <dt>Restaurante</dt><dd>{{ nome_restaurante }}</dd>
+  <dt>Status (andamento)</dt><dd>{{ pedido.status or "—" }}</dd>
+  <dt>Último evento</dt><dd>{{ pedido.dados.get("lastEvent", "—") }}</dd>
+  <dt>Tipo</dt><dd>{{ pedido.tipo or "—" }}</dd>
+  <dt>Total</dt><dd>{{ pedido.dados.get("total", {}).get("orderAmount", "—") if pedido.dados.get("total") is mapping else "—" }}</dd>
+</dl>
+
+<h2>Itens</h2>
+{% call tabela(["Item", "Quantidade", "Preço unitário"]) %}
+  {% for item in pedido.dados.get("items", []) %}
+  <tr>
+    <td>{{ item.get("name", "—") }}</td>
+    <td>{{ item.get("quantity", "—") }}</td>
+    <td>{{ item.get("unitPrice", {}).get("value", "—") if item.get("unitPrice") is mapping else "—" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3">Sem itens.</td></tr>
+  {% endfor %}
+{% endcall %}
+
+<h2>Ações</h2>
+{% include "pedidos/_acoes.html" %}
+
+<h2>Eventos recebidos</h2>
+{% call tabela(["Recebido em", "Evento", "Origem", "Confirmado (ack)"]) %}
+  {% for evento in eventos %}
+  <tr>
+    <td>{{ evento.recebido_em.strftime("%d/%m %H:%M:%S") }}</td>
+    <td>{{ evento.event_type }}</td>
+    <td>{{ evento.origem }}</td>
+    <td>{{ "sim" if evento.ack_em else "—" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Nenhum evento.</td></tr>
+  {% endfor %}
+{% endcall %}
+{% endblock %}

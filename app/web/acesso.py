@@ -9,7 +9,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from app.core.config import Settings
 from app.core.senha import verificar_senha
@@ -90,3 +90,7 @@ def verificar_origem(request: Request) -> None:
         origem = f"{partes.scheme}://{partes.netloc}"
     if origem is not None and origem != f"{request.url.scheme}://{request.headers.get('host')}":
         raise HTTPException(403, "requisição de outra origem recusada")
+
+
+# Dependências de toda página do /admin que muda ou mostra dados: sessão válida e origem correta.
+DEPENDENCIAS_PROTEGIDAS = [Depends(exigir_login), Depends(verificar_origem)]

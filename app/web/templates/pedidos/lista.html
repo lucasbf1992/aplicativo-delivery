@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_componentes.html" import campo, botao %}
+{% block titulo %}Pedidos{% endblock %}
+{% block conteudo %}
+<h1>Pedidos</h1>
+<form class="filtros" method="get" action="/admin/pedidos"
+      hx-get="/admin/pedidos/tabela" hx-target="#tabela" hx-swap="innerHTML"
+      hx-trigger="change, every 5s">
+  <label class="campo"><span>Status</span>
+    <select name="status">
+      <option value="">todos</option>
+      {% for s in status_opcoes %}<option value="{{ s }}" {% if filtros.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="campo"><span>Tipo</span>
+    <select name="tipo">
+      <option value="">todos</option>
+      {% for t in tipo_opcoes %}<option value="{{ t }}" {% if filtros.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="campo"><span>Restaurante</span>
+    <select name="merchant_id">
+      <option value="">todos</option>
+      {% for id, nome in restaurantes %}<option value="{{ id }}" {% if filtros.merchant_id == id %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript>{{ botao("Filtrar") }}</noscript>
+</form>
+<div id="tabela">
+  {% include "pedidos/_lista.html" %}
+</div>
+{% endblock %}

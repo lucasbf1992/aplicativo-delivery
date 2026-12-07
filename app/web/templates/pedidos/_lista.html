@@ -1,0 +1,15 @@
+{% from "_componentes.html" import tabela %}
+<p>{{ total }} pedido(s){% if total > itens|length %}, mostrando os {{ itens|length }} mais recentes{% endif %}.</p>
+{% call tabela(["Pedido", "Status", "Tipo", "Restaurante", "Criado em"]) %}
+  {% for pedido in itens %}
+  <tr>
+    <td><a href="/admin/pedidos/{{ pedido.id }}">{{ pedido.dados.get("displayId", pedido.id[:8]) }}</a></td>
+    <td>{{ pedido.status or "—" }}</td>
+    <td>{{ pedido.tipo or "—" }}</td>
+    <td>{{ nomes.get(pedido.merchant_id, pedido.merchant_id) }}</td>
+    <td>{{ pedido.criado_em.strftime("%d/%m %H:%M:%S") if pedido.criado_em else "—" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5">Nenhum pedido com esses filtros.</td></tr>
+  {% endfor %}
+{% endcall %}

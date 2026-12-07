@@ -1,0 +1,13 @@
+{% from "_componentes.html" import aviso %}
+<div id="acoes">
+  {% if mensagem %}{{ aviso(mensagem, tipo_mensagem) }}{% endif %}
+  {% if disponiveis %}
+    <p>Só aparecem as ações que a máquina de estados permite agora:</p>
+    {% for acao in disponiveis %}
+      <button type="button" hx-post="/admin/pedidos/{{ pedido_id }}/acoes/{{ acao }}"
+              hx-target="#acoes" hx-swap="outerHTML">{{ rotulos[acao] }}</button>
+    {% endfor %}
+  {% else %}
+    <p>Nenhuma ação disponível para o status atual.</p>
+  {% endif %}
+</div>

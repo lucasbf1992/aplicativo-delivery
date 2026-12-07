@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 import httpx
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -216,3 +216,53 @@ async def ciclo_polling(sessionmaker: async_sessionmaker, http: httpx.AsyncClien
             log.warning("polling do vínculo %s falhou: %s", vid, e)
         except Exception:
             log.exception("falha no polling do vínculo %s", vid)
+
+
+async def listar(
+    session: AsyncSession,
+    *,
+    merchant_id: str | None = None,
+    status: str | None = None,
+    tipo: str | None = None,
+    de: datetime | None = None,
+    ate: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[int, list[PedidoRow]]:
+    """Pedidos recebidos, do mais novo para o mais antigo. Devolve (total, página)."""
+    filtros = []
+    if merchant_id:
+        filtros.append(PedidoRow.merchant_id == merchant_id)
+    if status:
+        filtros.append(PedidoRow.status == status)
+    if tipo:
+        filtros.append(PedidoRow.tipo == tipo)
+    if de:
+        filtros.append(PedidoRow.criado_em >= de)
+    if ate:
+        filtros.append(PedidoRow.criado_em <= ate)
+    total = await session.scalar(select(func.count()).select_from(PedidoRow).where(*filtros))
+    linhas = (
+        await session.scalars(
+            select(PedidoRow)
+            .where(*filtros)
+            .order_by(PedidoRow.criado_em.desc(), PedidoRow.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return total, list(linhas)
+
+
+async def ler(session: AsyncSession, pedido_id: str) -> PedidoRow | None:
+    return await session.get(PedidoRow, pedido_id)
+
+
+async def eventos(session: AsyncSession, pedido_id: str) -> list[PedidoEventoRow]:
+    """Eventos recebidos de um pedido, em ordem de recebimento."""
+    linhas = await session.scalars(
+        select(PedidoEventoRow)
+        .where(PedidoEventoRow.order_id == pedido_id)
+        .order_by(PedidoEventoRow.recebido_em)
+    )
+    return list(linhas.all())

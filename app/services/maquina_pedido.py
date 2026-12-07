@@ -174,3 +174,20 @@ def verificar_codigo(dados: dict) -> None:
     """validateCode é da entrega: só para pedido DELIVERY."""
     if dados.get("type") != "DELIVERY":
         raise TransicaoInvalida("validateCode só se aplica a pedido DELIVERY")
+
+
+def disponiveis(
+    dados: dict,
+    andamento: str | None,
+    cancelamento: str | None,
+    candidatas: tuple[str, ...],
+) -> list[str]:
+    """Ações de `candidatas` que valem agora: a máquina aceita e o pedido ainda não está nelas."""
+    saida = []
+    for acao in candidatas:
+        try:
+            if not verificar(acao, dados, andamento, cancelamento):
+                saida.append(acao)
+        except TransicaoInvalida:
+            pass
+    return saida

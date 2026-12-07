@@ -13,7 +13,7 @@ from app.api.deps import get_session
 from app.integrations.oa_client import OAErro
 from app.models.pedido import PedidoEventoRow, PedidoRow
 from app.schemas.opendelivery.order import OrderTracking, RequestCancelled, RequestDenied
-from app.services import acoes, integracao
+from app.services import acoes, integracao, pedidos
 from app.services.catalogo import NaoEncontrado
 from app.services.maquina_pedido import TransicaoInvalida
 
@@ -52,13 +52,7 @@ def _evento_api(linha: PedidoEventoRow) -> dict:
     description="Em ordem de recebimento. `ack_em` só é preenchido em eventos de polling.",
 )
 async def eventos_do_pedido(pedido_id: str, session: Sessao) -> list[dict]:
-    linhas = (
-        await session.scalars(
-            select(PedidoEventoRow)
-            .where(PedidoEventoRow.order_id == pedido_id)
-            .order_by(PedidoEventoRow.recebido_em)
-        )
-    ).all()
+    linhas = await pedidos.eventos(session, pedido_id)
     return [_evento_api(linha) for linha in linhas]
 
 
@@ -87,27 +81,16 @@ async def listar_pedidos(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
-    filtros = []
-    if merchant_id:
-        filtros.append(PedidoRow.merchant_id == merchant_id)
-    if status:
-        filtros.append(PedidoRow.status == status)
-    if tipo:
-        filtros.append(PedidoRow.tipo == tipo)
-    if de:
-        filtros.append(PedidoRow.criado_em >= de)
-    if ate:
-        filtros.append(PedidoRow.criado_em <= ate)
-    total = await session.scalar(select(func.count()).select_from(PedidoRow).where(*filtros))
-    linhas = (
-        await session.scalars(
-            select(PedidoRow)
-            .where(*filtros)
-            .order_by(PedidoRow.criado_em.desc(), PedidoRow.id)
-            .limit(limit)
-            .offset(offset)
-        )
-    ).all()
+    total, linhas = await pedidos.listar(
+        session,
+        merchant_id=merchant_id,
+        status=status,
+        tipo=tipo,
+        de=de,
+        ate=ate,
+        limit=limit,
+        offset=offset,
+    )
     return {
         "total": total,
         "limit": limit,
@@ -118,7 +101,7 @@ async def listar_pedidos(
 
 @router.get("/{pedido_id}")
 async def ler_pedido(pedido_id: str, session: Sessao) -> dict:
-    linha = await session.get(PedidoRow, pedido_id)
+    linha = await pedidos.ler(session, pedido_id)
     if linha is None:
         raise HTTPException(404, f"pedido {pedido_id} não existe")
     return _pedido_api(linha)
