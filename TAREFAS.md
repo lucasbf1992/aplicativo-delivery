@@ -73,3 +73,70 @@ As dependências estão entre colchetes.
 
 ## Fase 7 (opcional): Logística
 - [ ] **T7.1** Definir escopo (ERP como cliente de LS? webhook `newLogisticEvent`?)
+
+## Fase 8: Interface de testes (`/admin`)
+
+Decisões (respostas do dono):
+- Uso só para testes, pela equipe de desenvolvimento. Sem preocupação com tablet ou uso de restaurante.
+- Stack: páginas do próprio FastAPI com Jinja2 + HTMX (HTMX vendorizado em `app/web/static/`, sem CDN, sem Node).
+- Editor de cardápio com formulários entra no MVP.
+- Cancelamento fica fora desta fase.
+- Autenticação: login de usuário e senha para `/admin` (cookie de sessão). `/erp` passa a exigir token admin (`Authorization: Bearer`, variável `ERP_ADMIN_TOKEN`). `/v1/*` **não** muda: a OA usa a API key do merchant, e proteger esse caminho quebraria o protocolo.
+- As telas chamam os serviços em `app/services/`, não a API por HTTP.
+
+Papéis (tag `[papel]` em cada tarefa, para escolher o agente):
+- `auth`: segurança, configuração, dependências de acesso.
+- `web`: rotas, templates Jinja2, HTMX, layout.
+- `dominio`: serviços e schemas em `app/services/` e `app/schemas/`, quando a tela precisar de algo que ainda não existe.
+- `teste`: testes de tela e de acesso.
+- `docs`: README, `.env.example`, este arquivo.
+
+Ordem: a fundação (8.1 a 8.6) vem antes de tudo. Depois, cada faixa (pedidos, restaurantes,
+cardápio, integrações, início) pode andar em paralelo, cada uma com o seu agente. Dependência
+entre faixas só onde está escrita nos colchetes.
+
+### Fundação e autenticação
+- [ ] **T8.1** `[auth]` Configuração: `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` e `ERP_ADMIN_TOKEN` em `app/core/config.py`, com valores de exemplo em `.env.example`. Senha guardada como hash (scrypt da biblioteca padrão, sem dependência nova). Script para gerar o hash.
+- [ ] **T8.2** `[auth]` Dependência `exigir_admin` aplicada a todas as rotas `/erp/*` (401 sem token ou com token errado). Atualizar os testes de `/erp` que hoje chamam sem autenticação. [T8.1]
+- [ ] **T8.3** `[auth]` Login e logout em `/admin/login` e `/admin/logout`: cookie `HttpOnly`, `SameSite=Lax`, expiração; redireciona para o login quando não logado. [T8.1]
+- [ ] **T8.4** `[web]` Dependências do projeto: `jinja2` e `python-multipart` (para formulários); HTMX vendorizado em `app/web/static/htmx.min.js`. [T8.1]
+- [ ] **T8.5** `[web]` Esqueleto: pacote `app/web/` com `templates/base.html` (layout, menu, mensagens de erro e sucesso), montado em `app/main.py` com `/admin` e arquivos estáticos. [T8.3, T8.4]
+- [ ] **T8.6** `[web]` Componentes reutilizáveis de template: tabela, campo de formulário com erro, botão de ação, aviso de erro vindo da API. Sem lógica de negócio nos templates. [T8.5]
+
+### Pedidos
+- [ ] **T8.7** `[web]` Lista de pedidos em `/admin/pedidos`, com colunas de status, tipo, restaurante e criação. Usa `GET /erp/orders`. [T8.5]
+- [ ] **T8.8** `[dominio]` Filtros da lista (status, tipo, restaurante). Pode ser o T6.1 já existente, se for feito antes. [T6.1]
+- [ ] **T8.9** `[web]` Detalhe do pedido em `/admin/pedidos/{id}`: dados, itens, eventos. [T8.7]
+- [ ] **T8.10** `[web]` Botões de ação no detalhe (`confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered`), só os permitidos pela máquina de estados. Mostra o motivo quando a OA recusa (422). [T8.9, T5.7]
+- [ ] **T8.11** `[web]` Atualização da lista com HTMX (`hx-trigger` a cada 5 s) para acompanhar pedidos criados pelo `make pedido`. [T8.7]
+
+### Restaurantes
+- [ ] **T8.12** `[web]` Lista de restaurantes em `/admin/restaurantes` e formulário de cadastro (nome e campos básicos). [T8.5]
+- [ ] **T8.13** `[web]` Detalhe do restaurante com abas: dados, serviços, cardápio, integrações. Cada aba é um fragmento HTMX. [T8.12]
+- [ ] **T8.14** `[web]` API key: gerar ou trocar, mostrando a chave uma única vez (o banco guarda só o hash). [T8.13]
+- [ ] **T8.15** `[web]` Serviços e horários: formulário de cada serviço (DELIVERY, TAKEOUT, INDOOR) e dos horários. [T8.13]
+- [ ] **T8.16** `[web]` Importar JSON do formato Open Delivery (textarea ou envio de arquivo), mostrando os erros de validação. Usa `importar_merchant`. [T8.13]
+- [ ] **T8.17** `[web]` Apagar restaurante, com confirmação na própria tela (sem `confirm()` do navegador). [T8.13]
+
+### Cardápio (formulários)
+Cada tarefa abaixo tem o mesmo padrão: lista, criar, editar, apagar, com validação pelo serviço
+de catálogo (`catalogo.py`), que já checa referências entre objetos.
+- [ ] **T8.18** `[web]` Menus (`/admin/restaurantes/{id}/cardapio`): lista e formulários. [T8.13]
+- [ ] **T8.19** `[web]` Categorias dentro de um menu. [T8.18]
+- [ ] **T8.20** `[web]` Itens dentro de uma categoria (nome, descrição, preço, imagem por URL). [T8.19]
+- [ ] **T8.21** `[web]` Ofertas do item (`item-offers`), com a opção de escolher o serviço. [T8.20]
+- [ ] **T8.22** `[web]` Grupos de opções e opções, aninhados no item. [T8.20]
+- [ ] **T8.23** `[web]` Disponibilidades (`availabilities`) do item. [T8.20]
+
+### Integrações (OAs)
+- [ ] **T8.24** `[web]` Lista e formulários das OAs em `/admin/integracoes` (nome, URL, app_id, polling ativo). [T8.5]
+- [ ] **T8.25** `[web]` Vincular restaurante a uma OA, com `client_id` e `client_secret` no formulário (o secret não volta na tela). [T8.24, T8.13]
+- [ ] **T8.26** `[web]` No vínculo: botões de refazer onboarding, avisar cardápio e ver status da OA. Vínculos com falha aparecem destacados. [T8.25]
+
+### Início
+- [ ] **T8.27** `[web]` Painel em `/admin`: pedidos de hoje por status, vínculos com erro e eventos pendentes de ack. [T8.7, T8.26]
+
+### Testes e documentação
+- [ ] **T8.28** `[teste]` Testes de acesso: toda rota de `/admin` e `/erp` redireciona ou responde 401 sem login. [T8.2, T8.3]
+- [ ] **T8.29** `[teste]` Teste de fumaça por faixa: cada página responde 200 logado e o formulário principal grava no banco. Um arquivo de teste por faixa. [cada faixa]
+- [ ] **T8.30** `[docs]` README: como entrar em `/admin`, como gerar o hash da senha, variáveis novas. [T8.1, T8.27]
