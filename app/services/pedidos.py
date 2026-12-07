@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.integrations.oa_client import OAErro
 from app.models.integration import IntegrationRow, MerchantIntegrationRow
 from app.models.pedido import PedidoEventoRow, PedidoRow
 from app.schemas.opendelivery.event import ACK_BATCH_LIMIT, AckEvent, Event
@@ -169,5 +170,8 @@ async def ciclo_polling(sessionmaker: async_sessionmaker, http: httpx.AsyncClien
     for vid in ids:
         try:
             await consultar_polling(sessionmaker, http, vid)
+        except OAErro as e:
+            # OA fora do ar ou recusando: uma linha no log; o próximo ciclo tenta de novo.
+            log.warning("polling do vínculo %s falhou: %s", vid, e)
         except Exception:
             log.exception("falha no polling do vínculo %s", vid)
