@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.main import create_app
 from mock_oa.config import MockSettings
 from mock_oa.main import create_mock_app
+from tests.helpers_pedidos import _reset_pedido_oa, oa_mock, seed  # noqa: F401 (fixtures)
 
 
 @pytest.fixture

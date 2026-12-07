@@ -1,70 +1,19 @@
 """Webhook POST /v1/newEvent do ERP: assinatura HMAC, dedupe por eventId e busca do pedido."""
 
 import json
-from pathlib import Path
 
 import httpx
-import pytest
-import respx
 
-from app.core.security import sign_body
-
-SEED = Path(__file__).resolve().parent.parent / "seed" / "restaurante_exemplo.json"
-OA = "http://oa-teste"
-SEGREDO = "segredo-teste-webhook"
-
-
-@pytest.fixture
-def seed() -> dict:
-    return json.loads(SEED.read_text(encoding="utf-8"))
-
-
-async def _vinculo(client, seed: dict) -> None:
-    await client.post("/erp/merchants/import", json=seed)
-    integracao = await client.post(
-        "/erp/integrations", json={"nome": "OA", "base_url": OA, "app_id": "app-1"}
-    )
-    await client.post(
-        f"/erp/merchants/{seed['id']}/integrations",
-        json={
-            "integration_id": integracao.json()["id"],
-            "client_id": "cli-1",
-            "client_secret": SEGREDO,
-        },
-    )
-
-
-def _evento(event_id: str = "ev-1") -> bytes:
-    return json.dumps(
-        {
-            "eventId": event_id,
-            "eventType": "CREATED",
-            "orderId": "ord-1",
-            "orderURL": f"{OA}/v1/orders/ord-1",
-            "createdAt": "2026-12-05T13:00:00Z",
-        }
-    ).encode()
-
-
-def _cabecalhos(corpo: bytes, assinatura: str | None = None) -> dict:
-    return {
-        "X-App-Id": "app-1",
-        "X-App-MerchantId": "",  # preenchido em cada teste
-        "X-App-Signature": assinatura or sign_body(corpo, SEGREDO),
-        "Content-Type": "application/json",
-    }
-
-
-@pytest.fixture
-def oa_mock():
-    with respx.mock(assert_all_called=False) as mock:
-        mock.post(f"{OA}/oauth/token").respond(
-            200, json={"access_token": "tok", "expires_in": 3600, "token_type": "bearer"}
-        )
-        mock.put(url__startswith=f"{OA}/v1/merchantOnboarding").respond(204)
-        mock.post(url__startswith=f"{OA}/v1/menuUpdated").respond(204)
-        mock.get(f"{OA}/v1/orders/ord-1").respond(200, json={"id": "ord-1", "displayId": "1"})
-        yield mock
+from tests.helpers_pedidos import (
+    OA,
+    PEDIDO_OA,
+    _cabecalhos,
+    _evento,
+    _evento_json,
+    _outra_loja,
+    _vinculo,
+    _vinculo_id,
+)
 
 
 async def test_evento_assinado_grava_uma_vez_e_busca_o_pedido(erp_client, seed, oa_mock):
@@ -112,7 +61,7 @@ async def test_listar_e_ler_pedido_recebido(erp_client, seed, oa_mock):
     ausente = await erp_client.get("/erp/orders/nao-existe")
 
     assert lista.status_code == 200 and [p["id"] for p in lista.json()] == ["ord-1"]
-    assert detalhe.json()["dados"] == {"id": "ord-1", "displayId": "1"}
+    assert detalhe.json()["dados"]["displayId"] == "1"
     assert ausente.status_code == 404
 
 
@@ -131,53 +80,21 @@ async def test_acao_no_pedido_vai_para_a_oa(erp_client, seed, oa_mock):
 
 
 async def test_oa_recusa_acao_e_erp_mostra_o_motivo(erp_client, seed, oa_mock):
+    PEDIDO_OA["lastEvent"] = "CONFIRMED"
     await _vinculo(erp_client, seed)
     corpo = _evento("ev-11")
     await erp_client.post(
         "/v1/newEvent", content=corpo, headers=_cabecalhos(corpo) | {"X-App-MerchantId": seed["id"]}
     )
-    oa_mock.post(f"{OA}/v1/orders/ord-1/dispatch").respond(422, text="ação não permitida")
+    rota = oa_mock.post(f"{OA}/v1/orders/ord-1/dispatch").respond(
+        422, json={"title": "Pedido já despachado", "status": 422}
+    )
 
     resposta = await erp_client.post("/erp/orders/ord-1/dispatch")
 
     assert resposta.status_code == 422
-    assert "ação não permitida" in resposta.json()["detail"]
-
-
-async def _vinculo_id(app, seed: dict) -> str:
-    from sqlalchemy import select
-
-    from app.models.integration import MerchantIntegrationRow
-
-    async with app.state.db.sessionmaker() as session:
-        return await session.scalar(
-            select(MerchantIntegrationRow.id).where(
-                MerchantIntegrationRow.merchant_id == seed["id"]
-            )
-        )
-
-
-def _outra_loja(seed: dict) -> dict:
-    """Cópia do seed com outro merchant e outros ids para todas as entidades (ids são globais)."""
-    import re
-    import uuid
-
-    texto = json.dumps(seed)
-    texto = texto.replace(seed["id"], "22222333000182-aaaa-bbbb-cccc-dddddddddddd")
-    uuids = set(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", texto))
-    for antigo in uuids:
-        texto = texto.replace(antigo, str(uuid.uuid5(uuid.NAMESPACE_URL, antigo)))
-    return json.loads(texto)
-
-
-def _evento_json(event_id: str, order_id: str = "ord-1") -> dict:
-    return {
-        "eventId": event_id,
-        "eventType": "CREATED",
-        "orderId": order_id,
-        "orderURL": f"{OA}/v1/orders/{order_id}",
-        "createdAt": "2026-12-05T13:00:00Z",
-    }
+    assert "Pedido já despachado" in resposta.json()["detail"]
+    assert rota.called
 
 
 async def test_polling_grava_uma_vez_e_faz_ack_depois(erp_client, seed, oa_mock):

@@ -1,28 +1,24 @@
 """Pedidos recebidos da OA e ações do ERP sobre eles (`/erp/orders`)."""
 
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
-from app.integrations.oa_client import OAErro
 from app.models.pedido import PedidoRow
-from app.services import integracao
+from app.services import acoes, integracao
+from app.services.catalogo import NaoEncontrado
+from app.services.maquina_pedido import TransicaoInvalida
 
 router = APIRouter(prefix="/erp/orders", tags=["erp-pedidos"])
 
 Sessao = Annotated[AsyncSession, Depends(get_session)]
 
-ACOES = {
-    "confirm",
-    "preparing",
-    "readyForPickup",
-    "dispatch",
-    "pickedUp",
-    "delivered",
-}
+# Ações sem corpo: o ERP só precisa do id do pedido.
+ACOES_SIMPLES = ("confirm", "preparing", "readyForPickup", "dispatch", "pickedUp", "delivered")
 
 
 def _pedido_api(linha: PedidoRow) -> dict:
@@ -48,23 +44,37 @@ async def ler_pedido(pedido_id: str, session: Sessao) -> dict:
     return _pedido_api(linha)
 
 
-@router.post("/{pedido_id}/{acao}", status_code=204)
-async def agir_no_pedido(pedido_id: str, acao: str, request: Request, session: Sessao) -> None:
-    """Envia a ação à OA. Se a OA recusar (ex.: ação não permitida para o tipo do pedido),
-    responde 422 com o motivo dela; o ERP não altera o pedido localmente."""
-    if acao not in ACOES:
-        raise HTTPException(404, f"ação {acao} não existe")
-    linha = await session.get(PedidoRow, pedido_id)
-    if linha is None:
-        raise HTTPException(404, f"pedido {pedido_id} não existe")
-    carregado = await integracao._carregar(session, linha.vinculo_id)
-    if carregado is None:
-        raise HTTPException(404, "vínculo do pedido não existe")
-    vinculo, integrado = carregado
-    cliente = integracao._cliente(
-        request.app.state.http, request.app.state.db.sessionmaker, vinculo, integrado
+def _rota_de_acao(acao: str) -> Callable:
+    async def agir(pedido_id: str, request: Request) -> Response:
+        """Envia a ação à OA.
+
+        204 = aceita (ou o pedido já estava no status pedido); 202 = a OA está fora e a ação
+        foi guardada para reenvio; 422 = o status ou tipo do pedido não permite, ou a OA recusou.
+        """
+        try:
+            resultado = await acoes.executar(
+                request.app.state.db.sessionmaker, request.app.state.http, pedido_id, acao
+            )
+        except NaoEncontrado as e:
+            raise HTTPException(404, str(e)) from e
+        except TransicaoInvalida as e:
+            raise HTTPException(422, str(e)) from e
+        except acoes.AcaoRecusada as e:
+            raise HTTPException(422, f"a OA recusou {acao}: {e.motivo}") from e
+        if resultado == "PENDENTE":
+            return Response(status_code=202)
+        return Response(status_code=204)
+
+    agir.__name__ = f"agir_{acao}"
+    return agir
+
+
+for _acao in ACOES_SIMPLES:
+    router.add_api_route(
+        f"/{{pedido_id}}/{_acao}",
+        _rota_de_acao(_acao),
+        methods=["POST"],
+        status_code=204,
+        tags=["erp-pedidos"],
+        summary=f"Envia a ação {_acao} à OA",
     )
-    try:
-        await cliente.acao_pedido(pedido_id, acao)
-    except OAErro as e:
-        raise HTTPException(422, f"a OA recusou {acao}: {e.detalhe}") from e

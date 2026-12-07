@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -32,4 +32,26 @@ class PedidoRow(Base):
         ForeignKey("merchant_integrations.id", ondelete="CASCADE"), index=True
     )
     dados: Mapped[dict] = mapped_column(JSON)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AcaoPedidoRow(Base):
+    """Log de uma ação ERP → OA sobre um pedido: quantas tentativas, o último erro, se foi aceita.
+
+    Ação com erro temporário da OA fica PENDENTE e é reenviada com backoff (T5.8)."""
+
+    __tablename__ = "order_actions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    pedido_id: Mapped[str] = mapped_column(String(100), index=True)
+    acao: Mapped[str] = mapped_column(String(40))
+    # PENDENTE | OK | RECUSADA (OA respondeu 4xx) | ESGOTADA (tentativas acabaram)
+    estado: Mapped[str] = mapped_column(String(20), index=True)
+    tentativas: Mapped[int] = mapped_column(Integer, default=0)
+    status_http: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    erro: Mapped[str | None] = mapped_column(Text, nullable=True)
+    proxima_tentativa: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
