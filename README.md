@@ -112,14 +112,18 @@ Uso só da equipe de testes, no navegador. Tudo em `/admin` exige login.
 - **Restaurantes (`/admin/restaurantes`):** lista e cadastro (nome, documento, endereço, latitude e
   longitude). Importar um JSON Open Delivery por textarea ou arquivo mostra os erros de validação.
   Cada restaurante tem abas: **Dados** (nome, status), **Serviços** (DELIVERY, TAKEOUT, INDOOR, com
-  horários), **Cardápio** e **Integrações**. Apagar pede confirmação na própria tela.
+  horários), **Cardápio** e **Integrações**. Apagar pede confirmação na própria tela e mostra
+  quantos pedidos e eventos somem junto (o banco apaga em cascata). Não há recusa: quem confirma
+  leva os pedidos junto.
 - **API key:** gerar ou trocar mostra a chave uma única vez. O banco guarda só o hash; depois disso
   a tela nunca mostra a chave.
 - **Cardápio:** menus, categorias, itens (preço e imagem por URL), ofertas (com serviço),
   grupos de opções com opções, e disponibilidades. Campos obrigatórios são checados antes de gravar.
 - **Integrações (`/admin/integracoes`):** cadastro das OAs (nome, URL, app_id, polling). Em um
   restaurante, **Vincular** pede `client_id` e `client_secret`; o vínculo faz o onboarding
-  automaticamente. O secret é gravado e nunca volta à tela. Na aba, os botões **Refazer onboarding**,
+  automaticamente. O secret é gravado e nunca volta à tela. **Desvincular** abre uma confirmação
+  que mostra quantos pedidos e eventos do vínculo serão apagados; só a confirmação apaga.
+  Na aba, os botões **Refazer onboarding**,
   **Avisar cardápio** e **Ver status** falam com a OA; vínculos com falha aparecem destacados.
 - Cancelamento de pedido não está nesta versão.
 
