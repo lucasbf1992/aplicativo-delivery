@@ -88,3 +88,20 @@ def verificar(acao: str, dados: dict) -> bool:
     if not regra.exige(dados):
         raise TransicaoInvalida(regra.motivo or f"ação {acao} não permitida neste pedido")
     return False
+
+
+ESTADOS_DE_ENTREGA = ATIVOS
+
+
+def verificar_rastreio(dados: dict) -> None:
+    """tracking só vale quando a loja pediu (sendTracking) e o pedido está em andamento."""
+    if dados.get("sendTracking") is not True:
+        raise TransicaoInvalida("a loja não pediu tracking (sendTracking)")
+    if situacao(dados) not in ESTADOS_DE_ENTREGA:
+        raise TransicaoInvalida(f"tracking não vale para o pedido em {situacao(dados)}")
+
+
+def verificar_codigo(dados: dict) -> None:
+    """validateCode é da entrega: só para pedido DELIVERY."""
+    if dados.get("type") != "DELIVERY":
+        raise TransicaoInvalida("validateCode só se aplica a pedido DELIVERY")

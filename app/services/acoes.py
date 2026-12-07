@@ -1,17 +1,22 @@
-"""Ações do ERP sobre o pedido (ERP → OA): confere a transição, envia, registra em order_actions.
+"""Ações do ERP sobre o pedido (ERP → OA): confere, envia, registra em order_actions.
 
-Erro temporário da OA (sem resposta ou 5xx) deixa a ação PENDENTE para reenvio com backoff.
-Recusa da OA (4xx) fica RECUSADA e não é repetida. Ação já no status de destino é idempotente.
+- Transição (confirm, preparing, ..., cancelamentos): checada antes; ação repetida é idempotente.
+- tracking: checada pela flag sendTracking; a OA responde 202.
+- validateCode: síncrono e sem reenvio; a resposta da OA é devolvida ao chamador.
+
+Erro temporário da OA (sem resposta ou 5xx) deixa a ação PENDENTE para reenvio com backoff
+(ver reenviar_pendentes). Recusa da OA (4xx) fica RECUSADA e não é repetida.
 """
 
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.integrations.oa_client import OAErro
+from app.integrations.oa_client import ClienteOA, OAErro
 from app.models.pedido import AcaoPedidoRow, PedidoRow
 from app.services import integracao, maquina_pedido
 from app.services.catalogo import NaoEncontrado
@@ -47,15 +52,20 @@ async def _pedido(sessionmaker: async_sessionmaker, pedido_id: str) -> PedidoRow
     return pedido
 
 
+async def _cliente_do_pedido(
+    sessionmaker: async_sessionmaker, http: httpx.AsyncClient, pedido: PedidoRow
+) -> ClienteOA:
+    async with sessionmaker() as session:
+        vinculo, integrado = await integracao._carregar(session, pedido.vinculo_id)
+    return integracao._cliente(http, sessionmaker, vinculo, integrado)
+
+
 async def _atualizar_dados(
     sessionmaker: async_sessionmaker, http: httpx.AsyncClient, pedido_id: str
 ) -> None:
     """Relê o pedido na OA e grava o status novo. Falha aqui não desfaz a ação já aceita."""
     pedido = await _pedido(sessionmaker, pedido_id)
-    async with sessionmaker() as session:
-        carregado = await integracao._carregar(session, pedido.vinculo_id)
-    vinculo, integrado = carregado
-    cliente = integracao._cliente(http, sessionmaker, vinculo, integrado)
+    cliente = await _cliente_do_pedido(sessionmaker, http, pedido)
     try:
         dados = await cliente.pedido(pedido_id)
     except OAErro:
@@ -68,13 +78,20 @@ async def _atualizar_dados(
         await session.commit()
 
 
-async def _gravar(sessionmaker: async_sessionmaker, linha_id: str, **campos) -> None:
+async def _gravar(sessionmaker: async_sessionmaker, linha_id: str, **campos: Any) -> None:
     async with sessionmaker() as session:
         linha = await session.get(AcaoPedidoRow, linha_id)
         for coluna, valor in campos.items():
             setattr(linha, coluna, valor)
         linha.atualizado_em = _agora()
         await session.commit()
+
+
+async def _chamar_oa(cliente: ClienteOA, pedido_id: str, acao: str, corpo: dict | None) -> None:
+    if acao == "tracking":
+        await cliente.rastrear(pedido_id, corpo or {})
+    else:
+        await cliente.acao_pedido(pedido_id, acao)
 
 
 async def enviar(
@@ -84,19 +101,17 @@ async def enviar(
     pedido_id: str,
     acao: str,
 ) -> str:
-    """Envia a ação à OA e atualiza o log. Devolve "OK", "IDEMPOTENTE" ou "PENDENTE".
+    """Envia a ação à OA e atualiza o log. Devolve "OK", "IDEMPOTENTE", "PENDENTE" ou "ESGOTADA".
 
-    Levanta AcaoRecusada quando a OA recusa; a linha do log fica RECUSADA.
+    Levanta AcaoRecusada quando a OA recusa (4xx); a linha do log fica RECUSADA.
     """
     pedido = await _pedido(sessionmaker, pedido_id)
     async with sessionmaker() as session:
         linha = await session.get(AcaoPedidoRow, linha_id)
-        carregado = await integracao._carregar(session, pedido.vinculo_id)
-    vinculo, integrado = carregado
-    cliente = integracao._cliente(http, sessionmaker, vinculo, integrado)
+    cliente = await _cliente_do_pedido(sessionmaker, http, pedido)
     tentativas = linha.tentativas + 1
     try:
-        await cliente.acao_pedido(pedido_id, acao)
+        await _chamar_oa(cliente, pedido_id, acao, linha.corpo)
     except OAErro as e:
         if e.status is None or e.status >= 500:
             esgotou = tentativas >= MAX_TENTATIVAS
@@ -109,21 +124,23 @@ async def enviar(
                 erro=e.detalhe,
                 proxima_tentativa=None if esgotou else proxima_tentativa(tentativas, _agora()),
             )
-            return "PENDENTE" if not esgotou else "ESGOTADA"
-        # Corrida: a OA pode ter chegado ao status de destino por outro caminho.
-        await _atualizar_dados(sessionmaker, http, pedido_id)
-        pedido = await _pedido(sessionmaker, pedido_id)
-        if maquina_pedido.situacao(pedido.dados) == maquina_pedido.REGRAS[acao].destino:
-            await _gravar(
-                sessionmaker,
-                linha_id,
-                estado="OK",
-                tentativas=tentativas,
-                status_http=e.status,
-                erro=None,
-                proxima_tentativa=None,
-            )
-            return "IDEMPOTENTE"
+            return "ESGOTADA" if esgotou else "PENDENTE"
+        # Recusa. Pode ser só a corrida em que a OA já chegou ao status pedido: confere antes.
+        destino = maquina_pedido.REGRAS[acao].destino if acao in maquina_pedido.REGRAS else None
+        if destino is not None:
+            await _atualizar_dados(sessionmaker, http, pedido_id)
+            pedido = await _pedido(sessionmaker, pedido_id)
+            if maquina_pedido.situacao(pedido.dados) == destino:
+                await _gravar(
+                    sessionmaker,
+                    linha_id,
+                    estado="OK",
+                    tentativas=tentativas,
+                    status_http=e.status,
+                    erro=None,
+                    proxima_tentativa=None,
+                )
+                return "IDEMPOTENTE"
         await _gravar(
             sessionmaker,
             linha_id,
@@ -143,23 +160,17 @@ async def enviar(
         erro=None,
         proxima_tentativa=None,
     )
-    await _atualizar_dados(sessionmaker, http, pedido_id)
+    if acao != "tracking":
+        await _atualizar_dados(sessionmaker, http, pedido_id)
     return "OK"
 
 
-async def executar(
+async def _registrar_pendente(
     sessionmaker: async_sessionmaker,
-    http: httpx.AsyncClient,
     pedido_id: str,
     acao: str,
+    corpo: dict | None,
 ) -> str:
-    """Confere a transição (sem chamar a OA se não vale), registra a ação e a envia.
-
-    Devolve "OK", "IDEMPOTENTE" ou "PENDENTE". Levanta TransicaoInvalida, AcaoRecusada ou
-    NaoEncontrado."""
-    pedido = await _pedido(sessionmaker, pedido_id)
-    if maquina_pedido.verificar(acao, pedido.dados):
-        return "IDEMPOTENTE"
     agora = _agora()
     linha_id = str(uuid.uuid4())
     async with sessionmaker() as session:
@@ -170,12 +181,62 @@ async def executar(
                 acao=acao,
                 estado="PENDENTE",
                 tentativas=0,
+                corpo=corpo,
                 criado_em=agora,
                 atualizado_em=agora,
             )
         )
         await session.commit()
+    return linha_id
+
+
+async def executar(
+    sessionmaker: async_sessionmaker,
+    http: httpx.AsyncClient,
+    pedido_id: str,
+    acao: str,
+    corpo: dict | None = None,
+) -> str:
+    """Confere a ação (sem chamar a OA se não vale), registra e envia.
+
+    Devolve "OK", "IDEMPOTENTE", "PENDENTE" ou "ESGOTADA". Levanta TransicaoInvalida,
+    AcaoRecusada ou NaoEncontrado."""
+    pedido = await _pedido(sessionmaker, pedido_id)
+    if acao == "tracking":
+        maquina_pedido.verificar_rastreio(pedido.dados)
+    elif maquina_pedido.verificar(acao, pedido.dados):
+        return "IDEMPOTENTE"
+    linha_id = await _registrar_pendente(sessionmaker, pedido_id, acao, corpo)
     return await enviar(sessionmaker, http, linha_id, pedido_id, acao)
 
 
-__all__ = ["AcaoRecusada", "TransicaoInvalida", "executar", "enviar"]
+async def validar_codigo(
+    sessionmaker: async_sessionmaker,
+    http: httpx.AsyncClient,
+    pedido_id: str,
+    codigo: str,
+) -> str | None:
+    """validateCode síncrono. Devolve None se o código vale, ou o motivo que a OA informou.
+
+    Não é reenviado: a resposta precisa ser dada agora. Erro da OA sobe como OAErro."""
+    pedido = await _pedido(sessionmaker, pedido_id)
+    maquina_pedido.verificar_codigo(pedido.dados)
+    cliente = await _cliente_do_pedido(sessionmaker, http, pedido)
+    linha_id = await _registrar_pendente(sessionmaker, pedido_id, "validateCode", None)
+    try:
+        motivo = await cliente.validar_codigo(pedido_id, codigo)
+    except OAErro as e:
+        await _gravar(sessionmaker, linha_id, estado="ERRO", status_http=e.status, erro=e.detalhe)
+        raise
+    await _gravar(
+        sessionmaker,
+        linha_id,
+        estado="OK" if motivo is None else "RECUSADA",
+        tentativas=1,
+        status_http=200 if motivo is None else 400,
+        erro=motivo,
+    )
+    return motivo
+
+
+__all__ = ["AcaoRecusada", "TransicaoInvalida", "enviar", "executar", "validar_codigo"]

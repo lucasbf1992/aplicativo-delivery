@@ -73,6 +73,7 @@ def _pedido_oa(request: httpx.Request) -> httpx.Response:
 @pytest.fixture(autouse=True)
 def _reset_pedido_oa():
     PEDIDO_OA.update({"type": "DELIVERY", "lastEvent": "CREATED"})
+    PEDIDO_OA.pop("sendTracking", None)
     yield
 
 

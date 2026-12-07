@@ -50,6 +50,8 @@ class AcaoPedidoRow(Base):
     tentativas: Mapped[int] = mapped_column(Integer, default=0)
     status_http: Mapped[int | None] = mapped_column(Integer, nullable=True)
     erro: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Corpo enviado, quando a chamada tem corpo (tracking): precisa dele para reenviar.
+    corpo: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     proxima_tentativa: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

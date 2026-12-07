@@ -48,9 +48,18 @@ class CacheMemoria:
         self._valor = (token, expira_em)
 
 
+def _titulo(resposta: httpx.Response) -> str:
+    """Motivo que a OA informa em `title` (Problem JSON); cai no texto se não houver."""
+    try:
+        titulo = resposta.json().get("title")
+    except ValueError:
+        titulo = None
+    return str(titulo) if titulo else resposta.text[:300]
+
+
 def _garantir_ok(resposta: httpx.Response) -> None:
     if resposta.status_code >= 300:
-        raise OAErro(resposta.status_code, resposta.text[:300])
+        raise OAErro(resposta.status_code, _titulo(resposta))
 
 
 class ClienteOA:
@@ -175,6 +184,23 @@ class ClienteOA:
         Recusa da OA (4xx/5xx) vira OAErro com o texto da OA.
         """
         resposta = await self._autenticado("POST", f"/v1/orders/{order_id}/{acao}")
+        _garantir_ok(resposta)
+
+    async def validar_codigo(self, order_id: str, codigo: str) -> str | None:
+        """POST /v1/orders/{orderId}/validateCode?deliveryCode=... (síncrono).
+
+        Devolve None se o código vale; o título da OA se ela o recusa (400)."""
+        resposta = await self._autenticado(
+            "POST", f"/v1/orders/{order_id}/validateCode", params={"deliveryCode": codigo}
+        )
+        if resposta.status_code == 400:
+            return _titulo(resposta)
+        _garantir_ok(resposta)
+        return None
+
+    async def rastrear(self, order_id: str, corpo: dict) -> None:
+        """POST /v1/orders/{orderId}/tracking: informações da entrega (202)."""
+        resposta = await self._autenticado("POST", f"/v1/orders/{order_id}/tracking", json=corpo)
         _garantir_ok(resposta)
 
     async def status(self, merchant_id: str) -> od.MerchantStatus:
