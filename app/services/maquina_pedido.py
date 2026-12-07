@@ -1,7 +1,10 @@
 """Máquina de estados do pedido do lado do ERP (Software Service). Tabela de dados, sem I/O.
 
-O status do pedido é o `lastEvent` que a OA devolve em GET /v1/orders/{id}. Esta checagem só evita
-chamar a OA para uma ação que ela recusaria; quem decide continua sendo a OA (ver a regra da OA em
+O status de andamento do pedido é o último evento que NÃO é de cancelamento (a OA grava todo
+evento em `lastEvent`, inclusive os de cancelamento). Eventos de cancelamento só definem o estado do
+cancelamento: aceitar e negar valem quando há um pedido de cancelamento aguardando resposta.
+
+Esta checagem só evita chamar a OA para uma ação que ela recusaria; quem decide é a OA (regra em
 app/services/state_machine.py do projeto order-application-open-delivery).
 """
 
@@ -23,7 +26,30 @@ ATIVOS = (
     "PICKED_UP",
     "DELIVERED",
 )
-FINAIS = ("CONCLUDED", "CANCELLED", "CANCELLED_DENIED")
+# Eventos de cancelamento: não mudam o andamento do pedido.
+CANCELAMENTO = frozenset(
+    {
+        "CANCELLATION_REQUESTED",
+        "CANCELLATION_REQUEST_DENIED",
+        "CANCELLED_DENIED",
+        "ORDER_CANCELLATION_REQUEST",
+    }
+)
+# Cancelamento já decidido com "não": o pedido segue ativo, mas não pode mais ser cancelado.
+CANCELAMENTO_NEGADO = ("CANCELLED_DENIED", "CANCELLATION_REQUEST_DENIED")
+
+
+def andamento_de(ultimo: str | None, tipos: list[str]) -> str | None:
+    """Andamento do pedido. `ultimo` é o lastEvent atual; `tipos` são os eventos gravados, em ordem.
+
+    Se o último evento não é de cancelamento, ele é o andamento. Senão, vale o último evento de
+    andamento recebido (CANCELLED conta como andamento: é final)."""
+    if ultimo and ultimo not in CANCELAMENTO:
+        return ultimo
+    for tipo in reversed(tipos):
+        if tipo not in CANCELAMENTO:
+            return tipo
+    return ultimo
 
 
 def _pede(flag: str) -> Callable[[dict], bool]:
@@ -65,40 +91,58 @@ REGRAS: dict[str, Regra] = {
     "acceptCancellation": Regra("CANCELLED", ("ORDER_CANCELLATION_REQUEST",)),
     "denyCancellation": Regra("CANCELLED_DENIED", ("ORDER_CANCELLATION_REQUEST",)),
 }
+ACOES_DE_CANCELAMENTO = ("requestCancellation", "acceptCancellation", "denyCancellation")
 
 
-def situacao(dados: dict) -> str | None:
-    """Status atual do pedido, segundo o último evento informado pela OA."""
-    return dados.get("lastEvent")
+def alcancado(acao: str, dados: dict, andamento: str | None) -> bool:
+    """O pedido já está no status que a ação produziria (o lastEvent ou o andamento)."""
+    destino = REGRAS[acao].destino
+    return dados.get("lastEvent") == destino or andamento == destino
 
 
-def verificar(acao: str, dados: dict) -> bool:
+def verificar(acao: str, dados: dict, andamento: str | None = None) -> bool:
     """Confere se a ação vale agora.
 
     Devolve True se o pedido já está no status que a ação produziria (repetição: idempotente, não
     chama a OA). Devolve False se a ação vale e deve ser enviada. Levanta TransicaoInvalida caso
-    contrário.
+    contrário. `andamento` default: o próprio lastEvent, quando não é de cancelamento.
     """
-    regra = REGRAS[acao]
-    status = situacao(dados)
-    if status == regra.destino:
+    if andamento is None:
+        andamento = andamento_de(dados.get("lastEvent"), [])
+    if alcancado(acao, dados, andamento):
         return True
-    if status not in regra.origens:
-        raise TransicaoInvalida(f"ação {acao} não permitida para o pedido em {status}")
+    if acao in ACOES_DE_CANCELAMENTO:
+        _verificar_cancelamento(acao, dados, andamento)
+        return False
+    regra = REGRAS[acao]
+    if andamento not in regra.origens:
+        raise TransicaoInvalida(f"ação {acao} não permitida para o pedido em {andamento}")
     if not regra.exige(dados):
         raise TransicaoInvalida(regra.motivo or f"ação {acao} não permitida neste pedido")
     return False
 
 
-ESTADOS_DE_ENTREGA = ATIVOS
+def _verificar_cancelamento(acao: str, dados: dict, andamento: str | None) -> None:
+    ultimo = dados.get("lastEvent")
+    if acao == "requestCancellation":
+        if ultimo in CANCELAMENTO_NEGADO:
+            raise TransicaoInvalida("o cancelamento deste pedido já foi negado")
+        if ultimo == "ORDER_CANCELLATION_REQUEST":
+            raise TransicaoInvalida("há um pedido de cancelamento do cliente aguardando resposta")
+        if andamento not in ATIVOS:
+            raise TransicaoInvalida(f"ação {acao} não permitida para o pedido em {andamento}")
+        return
+    if ultimo != "ORDER_CANCELLATION_REQUEST":
+        raise TransicaoInvalida("não há pedido de cancelamento aguardando esta resposta")
 
 
-def verificar_rastreio(dados: dict) -> None:
+def verificar_rastreio(dados: dict, andamento: str | None = None) -> None:
     """tracking só vale quando a loja pediu (sendTracking) e o pedido está em andamento."""
+    andamento = andamento or andamento_de(dados.get("lastEvent"), [])
     if dados.get("sendTracking") is not True:
         raise TransicaoInvalida("a loja não pediu tracking (sendTracking)")
-    if situacao(dados) not in ESTADOS_DE_ENTREGA:
-        raise TransicaoInvalida(f"tracking não vale para o pedido em {situacao(dados)}")
+    if andamento not in ATIVOS:
+        raise TransicaoInvalida(f"tracking não vale para o pedido em {andamento}")
 
 
 def verificar_codigo(dados: dict) -> None:

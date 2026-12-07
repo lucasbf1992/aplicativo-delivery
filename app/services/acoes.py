@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.integrations.oa_client import ClienteOA, OAErro
@@ -74,11 +74,13 @@ async def _atualizar_dados(
         return
     async with sessionmaker() as session:
         linha = await session.get(PedidoRow, pedido_id)
+        andamento = await pedidos.calcular_andamento(session, pedido_id, dados)
         pedidos.aplicar_pedido(
             linha,
             vinculo_id=linha.vinculo_id,
             merchant_id=linha.merchant_id,
             dados=dados,
+            andamento=andamento,
             agora=_agora(),
         )
         await session.commit()
@@ -132,11 +134,10 @@ async def enviar(
             )
             return "ESGOTADA" if esgotou else "PENDENTE"
         # Recusa. Pode ser só a corrida em que a OA já chegou ao status pedido: confere antes.
-        destino = maquina_pedido.REGRAS[acao].destino if acao in maquina_pedido.REGRAS else None
-        if destino is not None:
+        if acao != "tracking":
             await _atualizar_dados(sessionmaker, http, pedido_id)
             pedido = await _pedido(sessionmaker, pedido_id)
-            if maquina_pedido.situacao(pedido.dados) == destino:
+            if maquina_pedido.alcancado(acao, pedido.dados, pedido.status):
                 await _gravar(
                     sessionmaker,
                     linha_id,
@@ -171,6 +172,22 @@ async def enviar(
     return "OK"
 
 
+async def _encerrar_pendentes(sessionmaker: async_sessionmaker, pedido_id: str) -> None:
+    """Uma ação manual substitui as PENDENTE do mesmo pedido: elas deixam de ser reenviadas."""
+    async with sessionmaker() as session:
+        await session.execute(
+            update(AcaoPedidoRow)
+            .where(AcaoPedidoRow.pedido_id == pedido_id, AcaoPedidoRow.estado == "PENDENTE")
+            .values(
+                estado="SUBSTITUIDA",
+                erro="substituída por ação manual",
+                proxima_tentativa=None,
+                atualizado_em=_agora(),
+            )
+        )
+        await session.commit()
+
+
 async def _registrar_pendente(
     sessionmaker: async_sessionmaker,
     pedido_id: str,
@@ -179,6 +196,7 @@ async def _registrar_pendente(
 ) -> str:
     agora = _agora()
     linha_id = str(uuid.uuid4())
+    await _encerrar_pendentes(sessionmaker, pedido_id)
     async with sessionmaker() as session:
         session.add(
             AcaoPedidoRow(
@@ -209,8 +227,8 @@ async def executar(
     AcaoRecusada ou NaoEncontrado."""
     pedido = await _pedido(sessionmaker, pedido_id)
     if acao == "tracking":
-        maquina_pedido.verificar_rastreio(pedido.dados)
-    elif maquina_pedido.verificar(acao, pedido.dados):
+        maquina_pedido.verificar_rastreio(pedido.dados, pedido.status)
+    elif maquina_pedido.verificar(acao, pedido.dados, pedido.status):
         return "IDEMPOTENTE"
     linha_id = await _registrar_pendente(sessionmaker, pedido_id, acao, corpo)
     return await enviar(sessionmaker, http, linha_id, pedido_id, acao)

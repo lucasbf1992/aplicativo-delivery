@@ -124,3 +124,23 @@ async def test_oa_fora_do_ar_deixa_acao_pendente_com_backoff(erp_client, seed, o
     [linha] = await _linhas(erp_client)
     assert (linha.estado, linha.tentativas, linha.status_http) == ("PENDENTE", 1, 503)
     assert linha.proxima_tentativa is not None
+
+
+def test_andamento_ignora_eventos_de_cancelamento():
+    assert maquina_pedido.andamento_de("CONFIRMED", ["CREATED", "CONFIRMED"]) == "CONFIRMED"
+    assert (
+        maquina_pedido.andamento_de(
+            "CANCELLED_DENIED", ["CREATED", "CONFIRMED", "CANCELLED_DENIED"]
+        )
+        == "CONFIRMED"
+    )
+    assert (
+        maquina_pedido.andamento_de("CANCELLED", ["CREATED", "CONFIRMED", "CANCELLED"])
+        == "CANCELLED"
+    )
+    assert maquina_pedido.andamento_de("ORDER_CANCELLATION_REQUEST", ["CREATED"]) == "CREATED"
+
+
+def test_negado_nao_bloqueia_as_acoes_seguintes():
+    dados = {"lastEvent": "CANCELLED_DENIED", "type": "DELIVERY", "sendDelivered": True}
+    assert maquina_pedido.verificar("dispatch", dados, "READY_FOR_PICKUP") is False

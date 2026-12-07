@@ -57,6 +57,7 @@ class AcaoPedidoRow(Base):
     pedido_id: Mapped[str] = mapped_column(String(100), index=True)
     acao: Mapped[str] = mapped_column(String(40))
     # PENDENTE | OK | RECUSADA (OA respondeu 4xx) | ESGOTADA (tentativas acabaram)
+    # | SUBSTITUIDA (uma ação manual tomou o lugar desta pendente)
     estado: Mapped[str] = mapped_column(String(20), index=True)
     tentativas: Mapped[int] = mapped_column(Integer, default=0)
     status_http: Mapped[int | None] = mapped_column(Integer, nullable=True)

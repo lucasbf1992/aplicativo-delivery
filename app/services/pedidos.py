@@ -11,13 +11,13 @@ import httpx
 from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.integrations.oa_client import OAErro
 from app.models.integration import IntegrationRow, MerchantIntegrationRow
 from app.models.pedido import PedidoEventoRow, PedidoRow
 from app.schemas.opendelivery.event import ACK_BATCH_LIMIT, AckEvent, Event
-from app.services import integracao
+from app.services import integracao, maquina_pedido
 
 log = logging.getLogger(__name__)
 
@@ -32,16 +32,34 @@ def _data(texto: str | None) -> datetime | None:
 
 
 def aplicar_pedido(
-    linha: PedidoRow, *, vinculo_id: str, merchant_id: str, dados: dict, agora: datetime
+    linha: PedidoRow,
+    *,
+    vinculo_id: str,
+    merchant_id: str,
+    dados: dict,
+    andamento: str | None,
+    agora: datetime,
 ) -> None:
-    """Grava o JSON da OA e as colunas de consulta (loja, tipo, status, criação)."""
+    """Grava o JSON da OA e as colunas de consulta (loja, tipo, status de andamento, criação)."""
     linha.vinculo_id = vinculo_id
     linha.dados = dados
     linha.atualizado_em = agora
     linha.merchant_id = merchant_id
     linha.tipo = dados.get("type")
-    linha.status = dados.get("lastEvent")
+    linha.status = andamento
     linha.criado_em = _data(dados.get("createdAt"))
+
+
+async def calcular_andamento(session: AsyncSession, pedido_id: str, dados: dict) -> str | None:
+    """Andamento do pedido, a partir do lastEvent e dos eventos já gravados (ver maquina_pedido)."""
+    tipos = (
+        await session.scalars(
+            select(PedidoEventoRow.event_type)
+            .where(PedidoEventoRow.order_id == pedido_id)
+            .order_by(PedidoEventoRow.recebido_em)
+        )
+    ).all()
+    return maquina_pedido.andamento_de(dados.get("lastEvent"), list(tipos))
 
 
 async def registrar_evento(
@@ -69,6 +87,8 @@ async def registrar_evento(
                 origem=origem,
             )
         )
+        await session.flush()  # o evento novo entra no cálculo do andamento
+        andamento = await calcular_andamento(session, evento.orderId, dados)
         linha = await session.get(PedidoRow, evento.orderId)
         if linha is None:
             linha = PedidoRow(id=evento.orderId)
@@ -78,6 +98,7 @@ async def registrar_evento(
             vinculo_id=vinculo_id,
             merchant_id=vinculo.merchant_id,
             dados=dados,
+            andamento=andamento,
             agora=agora,
         )
         try:

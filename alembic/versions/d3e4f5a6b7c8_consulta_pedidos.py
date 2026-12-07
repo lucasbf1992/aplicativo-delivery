@@ -13,6 +13,14 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+# Mesma lista de app/services/maquina_pedido.py (migração não importa código da aplicação).
+CANCELAMENTO_EVENTOS = {
+    "CANCELLATION_REQUESTED",
+    "CANCELLATION_REQUEST_DENIED",
+    "CANCELLED_DENIED",
+    "ORDER_CANCELLATION_REQUEST",
+}
+
 revision: str = "d3e4f5a6b7c8"
 down_revision: Union[str, None] = "c2d3e4f5a6b7"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -61,6 +69,31 @@ def upgrade() -> None:
             )
         )
     conexao.execute(sa.text("UPDATE pedido_eventos SET origem = 'DESCONHECIDA' WHERE origem IS NULL"))
+
+    # Status de andamento: o último evento que não é de cancelamento (ver maquina_pedido).
+    eventos = sa.table(
+        "pedido_eventos",
+        sa.column("order_id", sa.String),
+        sa.column("event_type", sa.String),
+        sa.column("recebido_em", sa.DateTime(timezone=True)),
+    )
+    for linha in conexao.execute(sa.select(pedidos.c.id, pedidos.c.status)).all():
+        tipos = [
+            e.event_type
+            for e in conexao.execute(
+                sa.select(eventos.c.event_type)
+                .where(eventos.c.order_id == linha.id)
+                .order_by(eventos.c.recebido_em)
+            ).all()
+        ]
+        atual = linha.status
+        if atual not in CANCELAMENTO_EVENTOS:
+            andamento = atual
+        else:
+            andamento = next(
+                (t for t in reversed(tipos) if t not in CANCELAMENTO_EVENTOS), atual
+            )
+        conexao.execute(pedidos.update().where(pedidos.c.id == linha.id).values(status=andamento))
 
 
 def downgrade() -> None:
