@@ -96,19 +96,19 @@ cardápio, integrações, início) pode andar em paralelo, cada uma com o seu ag
 entre faixas só onde está escrita nos colchetes.
 
 ### Fundação e autenticação
-- [ ] **T8.1** `[auth]` Configuração: `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` e `ERP_ADMIN_TOKEN` em `app/core/config.py`, com valores de exemplo em `.env.example`. Senha guardada como hash (scrypt da biblioteca padrão, sem dependência nova). Script para gerar o hash.
-- [ ] **T8.2** `[auth]` Dependência `exigir_admin` aplicada a todas as rotas `/erp/*` (401 sem token ou com token errado). Atualizar os testes de `/erp` que hoje chamam sem autenticação. [T8.1]
-- [ ] **T8.3** `[auth]` Login e logout em `/admin/login` e `/admin/logout`: cookie `HttpOnly`, `SameSite=Lax`, expiração; redireciona para o login quando não logado. [T8.1]
-- [ ] **T8.4** `[web]` Dependências do projeto: `jinja2` e `python-multipart` (para formulários); HTMX vendorizado em `app/web/static/htmx.min.js`. [T8.1]
-- [ ] **T8.5** `[web]` Esqueleto: pacote `app/web/` com `templates/base.html` (layout, menu, mensagens de erro e sucesso), montado em `app/main.py` com `/admin` e arquivos estáticos. [T8.3, T8.4]
-- [ ] **T8.6** `[web]` Componentes reutilizáveis de template: tabela, campo de formulário com erro, botão de ação, aviso de erro vindo da API. Sem lógica de negócio nos templates. [T8.5]
+- [x] **T8.1** `[auth]` Configuração: `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` e `ERP_ADMIN_TOKEN` em `app/core/config.py`, com valores de exemplo em `.env.example`. Senha guardada como hash (scrypt da biblioteca padrão, sem dependência nova). Script para gerar o hash.
+- [x] **T8.2** `[auth]` Dependência `exigir_admin` aplicada a todas as rotas `/erp/*` (401 sem token ou com token errado). Atualizar os testes de `/erp` que hoje chamam sem autenticação. [T8.1]
+- [x] **T8.3** `[auth]` Login e logout em `/admin/login` e `/admin/logout`: cookie `HttpOnly`, `SameSite=Lax`, expiração; redireciona para o login quando não logado. [T8.1]
+- [x] **T8.4** `[web]` Dependências do projeto: `jinja2` e `python-multipart` (para formulários); HTMX vendorizado em `app/web/static/htmx.min.js`. [T8.1]
+- [x] **T8.5** `[web]` Esqueleto: pacote `app/web/` com `templates/base.html` (layout, menu, mensagens de erro e sucesso), montado em `app/main.py` com `/admin` e arquivos estáticos. [T8.3, T8.4]
+- [x] **T8.6** `[web]` Componentes reutilizáveis de template: tabela, campo de formulário com erro, botão de ação, aviso de erro vindo da API. Sem lógica de negócio nos templates. [T8.5]
 
 ### Pedidos
-- [ ] **T8.7** `[web]` Lista de pedidos em `/admin/pedidos`, com colunas de status, tipo, restaurante e criação. Usa `GET /erp/orders`. [T8.5]
-- [ ] **T8.8** `[dominio]` Filtros da lista (status, tipo, restaurante). Pode ser o T6.1 já existente, se for feito antes. [T6.1]
-- [ ] **T8.9** `[web]` Detalhe do pedido em `/admin/pedidos/{id}`: dados, itens, eventos. [T8.7]
-- [ ] **T8.10** `[web]` Botões de ação no detalhe (`confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered`), só os permitidos pela máquina de estados. Mostra o motivo quando a OA recusa (422). [T8.9, T5.7]
-- [ ] **T8.11** `[web]` Atualização da lista com HTMX (`hx-trigger` a cada 5 s) para acompanhar pedidos criados pelo `make pedido`. [T8.7]
+- [x] **T8.7** `[web]` Lista de pedidos em `/admin/pedidos`, com colunas de status, tipo, restaurante e criação. Usa `GET /erp/orders`. [T8.5]
+- [x] **T8.8** `[dominio]` Filtros da lista (status, tipo, restaurante). Pode ser o T6.1 já existente, se for feito antes. [T6.1]
+- [x] **T8.9** `[web]` Detalhe do pedido em `/admin/pedidos/{id}`: dados, itens, eventos. [T8.7]
+- [x] **T8.10** `[web]` Botões de ação no detalhe (`confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered`), só os permitidos pela máquina de estados. Mostra o motivo quando a OA recusa (422). [T8.9, T5.7]
+- [x] **T8.11** `[web]` Atualização da lista com HTMX (`hx-trigger` a cada 5 s) para acompanhar pedidos criados pelo `make pedido`. [T8.7]
 
 ### Restaurantes
 - [ ] **T8.12** `[web]` Lista de restaurantes em `/admin/restaurantes` e formulário de cadastro (nome e campos básicos). [T8.5]
@@ -137,6 +137,6 @@ de catálogo (`catalogo.py`), que já checa referências entre objetos.
 - [ ] **T8.27** `[web]` Painel em `/admin`: pedidos de hoje por status, vínculos com erro e eventos pendentes de ack. [T8.7, T8.26]
 
 ### Testes e documentação
-- [ ] **T8.28** `[teste]` Testes de acesso: toda rota de `/admin` e `/erp` redireciona ou responde 401 sem login. [T8.2, T8.3]
-- [ ] **T8.29** `[teste]` Teste de fumaça por faixa: cada página responde 200 logado e o formulário principal grava no banco. Um arquivo de teste por faixa. [cada faixa]
-- [ ] **T8.30** `[docs]` README: como entrar em `/admin`, como gerar o hash da senha, variáveis novas. [T8.1, T8.27]
+- [x] **T8.28** `[teste]` Testes de acesso: toda rota de `/admin` e `/erp` redireciona ou responde 401 sem login. [T8.2, T8.3]
+- [~] **T8.29** `[teste]` Teste de fumaça por faixa: cada página responde 200 logado e o formulário principal grava no banco. Um arquivo de teste por faixa. [cada faixa]
+- [~] **T8.30** `[docs]` README: como entrar em `/admin`, como gerar o hash da senha, variáveis novas. [T8.1, T8.27]

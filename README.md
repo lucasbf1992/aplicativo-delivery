@@ -83,8 +83,37 @@ A chave identifica o merchant: `GET /v1/merchant` não recebe ID na URL. Para tr
 Toda alteração valida o merchant inteiro (schema `Merchant` da spec e referências entre objetos,
 por exemplo, oferta com item inexistente é recusada com 422) e atualiza `lastUpdate`.
 
-**Pendente:** as rotas `/erp` não têm autenticação. A Fase 2 não definiu quem pode usá-las; até
-definir, não exponha o ERP fora da máquina de desenvolvimento.
+Acesso: toda rota `/erp` exige `Authorization: Bearer <ERP_ADMIN_TOKEN>` (401 sem token ou com
+token errado; 503 se `ERP_ADMIN_TOKEN` não estiver configurado). `/v1/*` (a OA) não muda: usa a
+API key do merchant e o webhook assinado.
+
+## Interface de testes (`/admin`)
+
+Uso só da equipe de testes, no navegador. Tudo em `/admin` exige login.
+
+- **Entrar:** `http://localhost:8000/admin` (sem login, vai para `/admin/login`). Usuário e senha
+  são os de `ADMIN_USUARIO` e `ADMIN_SENHA_HASH`. A sessão dura 8 h e fica no cookie `HttpOnly`
+  (`SameSite=Lax`). Sair: botão **Sair**.
+- **Gerar o hash da senha:** `uv run python scripts/gerar_hash_admin.py`. Ele pede a senha (pelo
+  menos 12 caracteres, sem eco) e imprime `ADMIN_SENHA_HASH=scrypt$...`. Copie a linha para o `.env`.
+  A senha em texto não é guardada em lugar nenhum.
+- **Sem configuração, o acesso não abre:** se faltar `ADMIN_USUARIO`, `ADMIN_SENHA_HASH` ou
+  `ERP_ADMIN_TOKEN`, `/admin` e `/erp` respondem 503 dizendo o que falta. Não há usuário ou senha padrão.
+- **Pedidos (`/admin/pedidos`):** lista com filtros de status, tipo e restaurante, atualizada a
+  cada 5 s. Clique num pedido para ver dados, itens e eventos. Os botões de ação só aparecem quando
+  a máquina de estados permite; se a OA recusar, o motivo dela aparece na tela.
+- Cancelamento e as telas de restaurantes, cardápio, integrações e início ainda não estão nesta
+  versão (Fase 8, parte B).
+
+Variáveis (ver `.env.example`, valores de exemplo que devem ser trocados):
+
+| Variável | Para quê |
+|---|---|
+| `ADMIN_USUARIO` | usuário do `/admin` |
+| `ADMIN_SENHA_HASH` | hash scrypt da senha (gerado pelo script) |
+| `ERP_ADMIN_TOKEN` | token do `/erp` (`Authorization: Bearer`) |
+
+Nenhum desses valores deve ir para o Git.
 
 ## Integração com a OA (Ordering Application)
 
