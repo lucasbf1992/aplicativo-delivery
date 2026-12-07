@@ -55,21 +55,21 @@ As dependências estão entre colchetes.
 - [x] **T4.8** Testes e2e: pedido criado no mock chega ao ERP via webhook e via polling, sem duplicar [T4.3–T4.7] — feito como roteiro + verificação contra a OA real (duas lojas), não como teste automatizado
 
 ## Fase 5: Ciclo de vida do pedido
-- [ ] **T5.1** Máquina de estados do pedido (transições válidas por tipo DELIVERY/TAKEOUT/INDOOR)
-- [ ] **T5.2** Model `order_actions` (log de chamadas à OA, tentativas, erro) [T4.1]
-- [~] **T5.3** Ações ERP → OA: `confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered` respeitando as flags `send*` [T5.1, T5.2] — confirm, preparing, readyForPickup, pickedUp, dispatch, delivered; falta checar flags send* e máquina de estados (T5.1)
-- [ ] **T5.4** `validateCode` e `tracking` [T5.3]
-- [ ] **T5.5** Cancelamento: `requestCancellation`, `acceptCancellation`, `denyCancellation` (iniciado por qualquer lado) [T5.3]
+- [x] **T5.1** Máquina de estados do pedido (transições válidas por tipo DELIVERY/TAKEOUT/INDOOR) — `app/services/maquina_pedido.py` (espelha a regra da OA), antes de chamar a OA
+- [x] **T5.2** Model `order_actions` (log de chamadas à OA, tentativas, erro) [T4.1] — `order_actions` (migração b1d2e3f4a5c6), com estado, tentativas, status HTTP e erro
+- [x] **T5.3** Ações ERP → OA: `confirm`, `preparing`, `readyForPickup`, `pickedUp`, `dispatch`, `delivered` respeitando as flags `send*` [T5.1, T5.2] — confirm, preparing (sendPreparing), readyForPickup, dispatch (só DELIVERY), pickedUp (sendPickedUp), delivered (sendDelivered); verificado contra a OA real
+- [~] **T5.4** `validateCode` e `tracking` [T5.3] — tracking e validateCode implementados conforme a spec 1.7.1, testados com a OA simulada; a OA real ainda não tem essas rotas
+- [x] **T5.5** Cancelamento: `requestCancellation`, `acceptCancellation`, `denyCancellation` (iniciado por qualquer lado) [T5.3] — requestCancellation, acceptCancellation e denyCancellation pelos dois lados, verificado contra a OA real
 - [ ] **T5.6** Endpoints no mock OA para todas as ações, gerando os eventos correspondentes [T4.2]
-- [~] **T5.7** Rotas `/erp/orders/{id}/<ação>`; 422 de ação repetida tratado como idempotente [T5.3–T5.5] — rotas de ação prontas; falta idempotência 422 (T5.5)
-- [ ] **T5.8** Worker de reenvio de ações com falha (backoff) [T5.2]
-- [ ] **T5.9** Testes e2e: CREATED → CONCLUDED por tipo de pedido, e cancelamento pelos dois lados [T5.6–T5.8]
+- [x] **T5.7** Rotas `/erp/orders/{id}/<ação>`; 422 de ação repetida tratado como idempotente [T5.3–T5.5] — rotas /erp/orders/{id}/<ação>; ação repetida é idempotente (204, sem chamar a OA)
+- [x] **T5.8** Worker de reenvio de ações com falha (backoff) [T5.2] — worker com backoff (60 s, 120 s, ...), até 5 tentativas; verificado com a OA fora do ar e volta
+- [~] **T5.9** Testes e2e: CREATED → CONCLUDED por tipo de pedido, e cancelamento pelos dois lados [T5.6–T5.8] — CONCLUDED por DELIVERY e TAKEOUT e cancelamento pelos dois lados, contra a OA real; tracking e validateCode sem a OA real
 
 ## Fase 6: Consulta
-- [~] **T6.1** `GET /erp/orders` com filtros (merchant, status, tipo, período) e paginação — GET /erp/orders sem filtros nem paginação
-- [~] **T6.2** `GET /erp/orders/{id}` e `GET /erp/orders/{id}/events` — GET /erp/orders/{id}; falta GET /erp/orders/{id}/events
-- [ ] **T6.3** `GET /erp/events` (filtro por pendentes de ack/processamento)
-- [ ] **T6.4** Revisão da documentação OpenAPI (`/docs`), tags e exemplos
+- [x] **T6.1** `GET /erp/orders` com filtros (merchant, status, tipo, período) e paginação — filtros por loja, status, tipo e período; paginação com total
+- [x] **T6.2** `GET /erp/orders/{id}` e `GET /erp/orders/{id}/events` — GET /erp/orders/{id} e GET /erp/orders/{id}/events
+- [x] **T6.3** `GET /erp/events` (filtro por pendentes de ack/processamento) — GET /erp/events, com pendentes=true (eventos de polling sem ack)
+- [~] **T6.4** Revisão da documentação OpenAPI (`/docs`), tags e exemplos — tags descritas e resumos nas rotas; faltam exemplos de resposta
 
 ## Fase 7 (opcional): Logística — CANCELADA (não haverá)
 - [-] **T7.1** Definir escopo (ERP como cliente de LS? webhook `newLogisticEvent`?)

@@ -143,7 +143,13 @@ Usa a Ordering Application (https://github.com/lucasbf1992/order-application-ope
 4. Na pasta da OA: `OA_PORT=8101 MERCHANT=<id> make pedido` cria um pedido. Ele chega ao ERP por webhook (`POST /v1/newEvent`) ou por polling, sem duplicar.
 5. Ações pelo ERP: `POST /erp/orders/{id}/confirm`, `readyForPickup`, `dispatch`, `delivered` (e `preparing`, `pickedUp`). Se a OA recusar, o ERP responde 422 com o motivo dela. Na OA, `OA_PORT=8101 PEDIDO=<id> make concluir` gera o CONCLUDED.
 
-Não coberto ainda: cancelamento, `validateCode`, `tracking` e reenvio automático de ações com falha.
+Cancelamento pelos dois lados: `POST /erp/orders/{id}/requestCancellation` (corpo: `reason`, `code`, `mode`), `acceptCancellation` e `denyCancellation` (corpo: `reason`, `code`). Na OA: `OA_PORT=8101 MERCHANT=<id> MODO=handshake make cancelar PEDIDO=<id>` (o app pede) e `make aceitar-cancelamento PEDIDO=<id>` (o app aceita o pedido do ERP).
+
+Ação com a OA fora do ar fica guardada e é reenviada com espera de 60 s, 120 s, ... (até 5 tentativas); a API responde 202. Intervalo do reenvio: `ERP_REENVIO_INTERVALO_SECONDS` (padrão 15).
+
+`tracking` (`POST /erp/orders/{id}/tracking`, só com `sendTracking`) e `validateCode` (`POST /erp/orders/{id}/validateCode?deliveryCode=...`, só DELIVERY) seguem a spec 1.7.1. A OA real ainda não tem essas rotas; use a OA simulada (`mock_oa`) para testá-las.
+
+Consulta: `GET /erp/orders` (filtros `merchant_id`, `status`, `tipo`, `de`, `ate`; paginação `limit` e `offset`), `GET /erp/orders/{id}/events` e `GET /erp/events?pendentes=true`. Detalhes na documentação em `/docs`.
 
 ## Migrações
 
