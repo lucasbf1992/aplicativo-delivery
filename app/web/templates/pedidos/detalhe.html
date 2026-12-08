@@ -10,7 +10,7 @@
   <dt>Status (andamento)</dt><dd>{{ pedido.status or "—" }}</dd>
   <dt>Último evento</dt><dd>{{ pedido.dados.get("lastEvent", "—") }}</dd>
   <dt>Tipo</dt><dd>{{ pedido.tipo or "—" }}</dd>
-  <dt>Total</dt><dd>{{ pedido.dados.get("total", {}).get("orderAmount", "—") if pedido.dados.get("total") is mapping else "—" }}</dd>
+  <dt>Total</dt><dd>{{ (pedido.dados.get("total") or {}).get("orderAmount") | dinheiro }}</dd>
 </dl>
 
 <h2>Itens</h2>
@@ -19,7 +19,7 @@
   <tr>
     <td>{{ item.get("name", "—") }}</td>
     <td>{{ item.get("quantity", "—") }}</td>
-    <td>{{ item.get("unitPrice", {}).get("value", "—") if item.get("unitPrice") is mapping else "—" }}</td>
+    <td>{{ item.get("unitPrice") | dinheiro }}</td>
   </tr>
   {% else %}
   <tr><td colspan="3">Sem itens.</td></tr>

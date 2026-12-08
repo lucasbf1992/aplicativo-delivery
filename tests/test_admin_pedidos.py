@@ -149,3 +149,35 @@ async def test_admin_sem_configuracao_nao_lista_pedidos(tmp_path):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://erp") as cliente:
             assert (await cliente.get("/admin/pedidos")).status_code == 503
+
+
+def test_dinheiro_formata_reais_com_virgula():
+    from app.web.templating import _dinheiro
+
+    assert _dinheiro({"value": 117.8, "currency": "BRL"}) == "R$ 117,80"
+    assert _dinheiro(1234.5) == "R$ 1.234,50"
+    assert _dinheiro(None) == "—"
+
+
+async def test_detalhe_mostra_total_e_precos_formatados(admin, pedido, erp_app):
+    from sqlalchemy import update
+
+    from app.models.pedido import PedidoRow
+
+    dados_novos = {
+        "total": {"orderAmount": {"value": 117.8, "currency": "BRL"}},
+        "items": [
+            {"name": "Pizza", "quantity": 2, "unitPrice": {"value": 58.9, "currency": "BRL"}}
+        ],
+    }
+    async with erp_app.state.db.sessionmaker() as session:
+        row = await session.get(PedidoRow, pedido)
+        await session.execute(
+            update(PedidoRow)
+            .where(PedidoRow.id == pedido)
+            .values(dados={**row.dados, **dados_novos})
+        )
+        await session.commit()
+    texto = (await admin.get(f"/admin/pedidos/{pedido}")).text
+    assert "R$ 117,80" in texto and "R$ 58,90" in texto
+    assert "{'value'" not in texto
