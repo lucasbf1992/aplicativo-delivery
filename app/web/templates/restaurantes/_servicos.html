@@ -31,6 +31,7 @@
   <label class="campo"><span>Dias</span><select name="dias" multiple size="7">{% for d in dias %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></label>
   <label class="campo"><span>Início (HH:MM)</span><input name="inicio" value="11:00"></label>
   <label class="campo"><span>Fim (HH:MM)</span><input name="fim" value="23:00"></label>
+  <label class="campo"><span>Raio de entrega em metros (só DELIVERY; centro = endereço do restaurante)</span><input name="raio" value="5000" inputmode="numeric"></label>
   {{ botao("Criar serviço") }}
 </form>
 {% else %}

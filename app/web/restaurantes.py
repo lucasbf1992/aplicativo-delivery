@@ -356,8 +356,8 @@ async def apagar(request: Request, merchant_id: str, session: Sessao) -> Respons
 # ----------------------------------------------------------------- serviços e horários
 
 
-def _servico(f: dict[str, str], dias: list[str]) -> dict:
-    return {
+def _servico(f: dict[str, str], dias: list[str], endereco: dict, raio: int | None) -> dict:
+    servico = {
         "id": str(uuid4()),
         "status": f.get("status", "AVAILABLE"),
         "serviceType": f["tipo"],
@@ -375,6 +375,17 @@ def _servico(f: dict[str, str], dias: list[str]) -> dict:
             ],
         },
     }
+    if f["tipo"] == "DELIVERY":
+        # Área circular: centro no endereço do restaurante, raio em metros (spec 1.7.1, GeoRadius).
+        servico["serviceArea"] = {
+            "id": str(uuid4()),
+            "geoRadius": {
+                "geoMidpointLatitude": endereco["latitude"],
+                "geoMidpointLongitude": endereco["longitude"],
+                "radius": [{"size": raio}],
+            },
+        }
+    return servico
 
 
 @router.post("/{merchant_id}/servicos")
@@ -383,9 +394,18 @@ async def criar_servico(request: Request, merchant_id: str, session: Sessao) -> 
     dias = await formularios.listas(request, "dias")
     if erros := formularios.faltando(f, "tipo", "menu_id", "inicio", "fim"):
         return await _recusado(request, session, merchant_id, "servicos", erros)
+    raio = None
+    if f["tipo"] == "DELIVERY":
+        if erros := formularios.faltando(f, "raio"):
+            return await _recusado(request, session, merchant_id, "servicos", erros)
+        try:
+            raio = formularios.inteiro_positivo(f["raio"], "raio de entrega (m)")
+        except ValueError as erro:
+            return await _recusado(request, session, merchant_id, "servicos", [str(erro)])
 
     def mutacao(doc: dict) -> None:
-        doc.setdefault("services", []).append(_servico(f, dias))
+        endereco = doc["basicInfo"]["address"]
+        doc.setdefault("services", []).append(_servico(f, dias, endereco, raio))
 
     return await _acao_servicos(request, session, merchant_id, mutacao, "Serviço criado.")
 

@@ -112,7 +112,8 @@ Uso só da equipe de testes, no navegador. Tudo em `/admin` exige login.
 - **Restaurantes (`/admin/restaurantes`):** lista e cadastro (nome, documento, endereço, latitude e
   longitude). Importar um JSON Open Delivery por textarea ou arquivo mostra os erros de validação.
   Cada restaurante tem abas: **Dados** (nome, status), **Serviços** (DELIVERY, TAKEOUT, INDOOR, com
-  horários), **Cardápio** e **Integrações**. Apagar pede confirmação na própria tela e mostra
+  horários; DELIVERY pede o raio de entrega em metros, e a área é um círculo centrado no endereço do
+  restaurante, como a spec 1.7.1 exige; polígono não é criado pela tela), **Cardápio** e **Integrações**. Apagar pede confirmação na própria tela e mostra
   quantos pedidos e eventos somem junto (o banco apaga em cascata). Não há recusa: quem confirma
   leva os pedidos junto.
 - **API key:** gerar ou trocar mostra a chave uma única vez. O banco guarda só o hash; depois disso

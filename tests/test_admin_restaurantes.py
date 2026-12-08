@@ -166,3 +166,60 @@ async def test_restaurantes_sem_login_redirecionam(erp_app, seed):
         ):
             resposta = await anonimo.get(url, follow_redirects=False)
             assert resposta.status_code == 303, url
+
+
+async def test_criar_delivery_pela_tela_grava_area_e_v1_continua_valido(
+    admin, erp_client, erp_app, seed
+):
+    """DELIVERY exige serviceArea (spec 1.7.1): a tela monta um círculo no endereço."""
+    await erp_client.post("/erp/merchants/import", json=seed)
+    mid = seed["id"]
+    menu_id = seed["menus"][0]["id"]
+    criado = await admin.post(
+        f"/admin/restaurantes/{mid}/servicos",
+        data={
+            "tipo": "DELIVERY",
+            "menu_id": menu_id,
+            "status": "AVAILABLE",
+            "dias": ["MONDAY"],
+            "inicio": "11:00",
+            "fim": "23:00",
+            "raio": "4000",
+        },
+    )
+    assert criado.status_code == 200 and "Serviço criado" in criado.text, criado.text
+    novo = (await doc_do_banco(erp_app, mid))["services"][-1]
+    assert novo["serviceType"] == "DELIVERY"
+    area = novo["serviceArea"]["geoRadius"]
+    endereco = seed["basicInfo"]["address"]
+    assert area["geoMidpointLatitude"] == endereco["latitude"]
+    assert area["geoMidpointLongitude"] == endereco["longitude"]
+    assert area["radius"] == [{"size": 4000}]
+
+    # A API continua respondendo um Merchant válido pelo schema da spec.
+    chave = re.search(
+        r"Chave de API: ([\w-]+)",
+        (await admin.post(f"/admin/restaurantes/{mid}/chave")).text,
+    ).group(1)
+    v1 = await erp_client.get("/v1/merchant", headers={"Authorization": f"Bearer {chave}"})
+    assert v1.status_code == 200, v1.text
+    servico_v1 = next(s for s in v1.json()["services"] if s["id"] == novo["id"])
+    assert servico_v1["serviceArea"]["geoRadius"]["radius"] == [{"size": 4000}]
+
+
+async def test_delivery_sem_raio_nao_grava(admin, erp_client, erp_app, seed):
+    await erp_client.post("/erp/merchants/import", json=seed)
+    mid = seed["id"]
+    antes = len((await doc_do_banco(erp_app, mid))["services"])
+    resposta = await admin.post(
+        f"/admin/restaurantes/{mid}/servicos",
+        data={
+            "tipo": "DELIVERY",
+            "menu_id": seed["menus"][0]["id"],
+            "inicio": "11:00",
+            "fim": "23:00",
+            "raio": "",
+        },
+    )
+    assert resposta.status_code == 422 and "raio" in resposta.text
+    assert len((await doc_do_banco(erp_app, mid))["services"]) == antes

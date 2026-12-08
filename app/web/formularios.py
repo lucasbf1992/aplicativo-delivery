@@ -45,6 +45,16 @@ def url_http(valor: str, rotulo: str) -> str:
     return valor
 
 
+def inteiro_positivo(valor: str, rotulo: str) -> int:
+    try:
+        numero_ = int(valor)
+    except ValueError:
+        raise ValueError(f"{rotulo} precisa ser um número inteiro") from None
+    if numero_ <= 0:
+        raise ValueError(f"{rotulo} precisa ser maior que zero")
+    return numero_
+
+
 def numero(valor: str, rotulo: str) -> float:
     try:
         numero_ = float(valor)
