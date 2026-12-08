@@ -223,3 +223,13 @@ async def test_delivery_sem_raio_nao_grava(admin, erp_client, erp_app, seed):
     )
     assert resposta.status_code == 422 and "raio" in resposta.text
     assert len((await doc_do_banco(erp_app, mid))["services"]) == antes
+
+
+async def test_erro_de_importacao_mostra_caminho_e_motivo_em_portugues(admin, seed):
+    """Campo obrigatório ausente: caminho e motivo em português, sem texto cru do pydantic."""
+    doc = json.loads(json.dumps(seed))
+    del doc["basicInfo"]["name"]
+    resposta = await admin.post("/admin/restaurantes/importar", data={"json": json.dumps(doc)})
+    assert resposta.status_code == 422
+    assert "basicInfo.name: campo obrigatório ausente" in resposta.text
+    assert "Field required" not in resposta.text and "Input should be" not in resposta.text

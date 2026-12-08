@@ -25,11 +25,36 @@ def mensagens(erro: Exception) -> list[str]:
     if isinstance(erro, catalogo.CatalogoInvalido):
         return list(erro.erros)
     if isinstance(erro, ValidationError):
-        return [
-            f"{'.'.join(str(parte) for parte in item['loc'])}: {item['msg']}"
-            for item in erro.errors()
-        ]
+        return [_linha_de_erro(item) for item in erro.errors()]
     return [str(erro)]
+
+
+# Tipos de erro do pydantic mais comuns, em português; os demais usam a mensagem original.
+_TIPOS = {
+    "missing": "campo obrigatório ausente",
+    "dict_type": "deveria ser um objeto (chave e valor)",
+    "list_type": "deveria ser uma lista",
+    "string_type": "deveria ser um texto",
+    "int_type": "deveria ser um número inteiro",
+    "float_type": "deveria ser um número",
+    "bool_type": "deveria ser verdadeiro ou falso",
+    "string_too_short": "texto curto demais",
+    "string_too_long": "texto longo demais",
+    "string_pattern_mismatch": "formato inválido",
+    "greater_than_equal": "valor abaixo do mínimo permitido",
+    "less_than_equal": "valor acima do máximo permitido",
+    "literal_error": "valor não permitido",
+    "enum": "valor não permitido",
+    "extra_forbidden": "campo não existe na spec",
+    "too_short": "lista com poucos itens",
+}
+
+
+def _linha_de_erro(item: dict) -> str:
+    """Caminho do campo (ex.: services.0.serviceType) e o motivo em português."""
+    caminho = ".".join(str(parte) for parte in item["loc"] if parte != "body") or "dados"
+    motivo = _TIPOS.get(item["type"], item["msg"])
+    return f"{caminho}: {motivo}"
 
 
 def faltando(f: dict[str, str], *nomes: str) -> list[str]:
