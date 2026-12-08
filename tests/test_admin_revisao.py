@@ -81,12 +81,12 @@ async def test_latitude_nao_numerica_responde_422(admin):
     assert resposta.status_code == 422 and "latitude" in resposta.text
 
 
-async def test_opcao_com_grupo_inexistente_responde_422(admin, erp_client, erp_app, seed):
+async def test_opcao_com_grupo_inexistente_responde_404(admin, erp_client, erp_app, seed):
     mid = await _com_restaurante(erp_client, seed)
     resposta = await admin.post(
         f"/admin/restaurantes/{mid}/cardapio/optionGroups/nao-existe/opcoes/x/apagar"
     )
-    assert resposta.status_code == 422
+    assert resposta.status_code == 404
 
 
 async def test_preco_negativo_nao_grava(admin, erp_client, erp_app, seed):
@@ -147,3 +147,14 @@ async def test_id_com_caractere_de_url_vai_codificado(admin, erp_client, seed):
     assert f"/admin/restaurantes/{codificado}/apagar" in pagina.text
     assert f"/admin/restaurantes/{mid}/" not in pagina.text
     assert (await admin.get(f"/admin/restaurantes/{codificado}/aba/dados")).status_code == 200
+
+
+async def test_apagar_inexistente_responde_404_e_nao_grava(admin, erp_client, erp_app, seed):
+    """Apagar o que não existe: 404 como o editar, e o cardápio não muda."""
+    mid = await _com_restaurante(erp_client, seed)
+    antes = await doc_do_banco(erp_app, mid)
+    base = f"/admin/restaurantes/{mid}/cardapio"
+    assert (await admin.post(f"{base}/categories/nao-existe/apagar")).status_code == 404
+    assert (await admin.post(f"{base}/items/nao-existe/apagar")).status_code == 404
+    assert (await admin.post(f"{base}/optionGroups/nao-existe/opcoes/x/apagar")).status_code == 404
+    assert await doc_do_banco(erp_app, mid) == antes

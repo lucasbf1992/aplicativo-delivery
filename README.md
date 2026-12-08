@@ -107,6 +107,8 @@ Uso só da equipe de testes, no navegador. Tudo em `/admin` exige login.
 - **Pedidos (`/admin/pedidos`):** lista com filtros de status, tipo e restaurante, atualizada a
   cada 5 s. Clique num pedido para ver dados, itens e eventos. Os botões de ação só aparecem quando
   a máquina de estados permite; se a OA recusar, o motivo dela aparece na tela.
+  Uma transição inválida na tela responde 200 com o motivo em alerta, sem chamar a OA (a API
+  responde 422 para o mesmo caso); é o comportamento aceito.
 - **Início (`/admin`):** pedidos de hoje por status (dia em UTC), vínculos com erro e eventos
   pendentes de ack.
 - **Restaurantes (`/admin/restaurantes`):** lista e cadastro (nome, documento, endereço, latitude e

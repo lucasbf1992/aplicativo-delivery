@@ -577,12 +577,15 @@ async def apagar(
         return _colecao_desconhecida(request)
 
     def mutacao(doc: dict) -> None:
+        _ache(doc.get(colecao, []), objeto_id)  # inexistente: 404, sem gravar nada
         doc[colecao] = [o for o in doc.get(colecao, []) if o["id"] != objeto_id]
         _tirar_refs(doc, objeto_id)
 
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
-    except (ValidationError, catalogo.CatalogoInvalido, catalogo.NaoEncontrado) as erro:
+    except catalogo.NaoEncontrado as erro:
+        return pagina(request, "erro.html", 404, erro=str(erro))
+    except (ValidationError, catalogo.CatalogoInvalido) as erro:
         return await _pagina(
             request,
             session,
@@ -645,11 +648,14 @@ async def apagar_opcao(
 ) -> Response:
     def mutacao(doc: dict) -> None:
         grupo = _ache(doc.get("optionGroups", []), grupo_id)
+        _ache(grupo.get("options", []), opcao_id)  # inexistente: 404, sem gravar nada
         grupo["options"] = [o for o in grupo.get("options", []) if o["id"] != opcao_id]
 
     try:
         await catalogo.alterar(session, merchant_id, mutacao)
-    except (catalogo.NaoEncontrado, ValidationError, catalogo.CatalogoInvalido) as erro:
+    except catalogo.NaoEncontrado as erro:
+        return pagina(request, "erro.html", 404, erro=str(erro))
+    except (ValidationError, catalogo.CatalogoInvalido) as erro:
         return await _pagina(
             request,
             session,
